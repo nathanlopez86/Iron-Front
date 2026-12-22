@@ -110,3 +110,8 @@ func tick(dt):
 			score[i]+=dt
 		if alive[1-i]==0 or score[i]>=20:
 			winner=i
+	if winner<0 and elapsed>=180:
+		if score[0]==score[1]:
+			winner=2
+		else:
+			winner=0 if score[0]>score[1] else 1

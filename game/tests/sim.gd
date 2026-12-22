@@ -17,4 +17,8 @@ func _init():
 					break
 			print(mode," ",wave," ",a.winner," ",a.elapsed)
 			assert(a.winner>=0)
+	var idle=A.new(F.DEFAULT,false)
+	idle.elapsed=179.99
+	idle.tick(0.02)
+	assert(idle.winner==2)
 	quit()

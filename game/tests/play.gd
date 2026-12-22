@@ -23,9 +23,9 @@ func run():
 	assert(game.sim.elapsed==0)
 	game.order(Vector2(-10,0),null)
 	game.pause()
-	for i in 180:
+	for i in 230:
 		game._physics_process(1.0/60)
-	assert(game.selected[0].pos==Vector2(-12,0))
+	assert(game.selected[0].pos==Vector2(-10,0))
 	game.order(Vector2.ZERO,game.sim.troops.back())
 	for i in 4000:
 		game._physics_process(1.0/60)

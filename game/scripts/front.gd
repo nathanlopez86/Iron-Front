@@ -203,7 +203,7 @@ func refresh():
 		u.ring.visible=u in selected
 		u.bar.scale.x=max(0.001,1.6*u.hp/u.max_hp)
 		u.bar.material_override=art.materials[Art.GOLD] if u.cover else null
-	status.text=("PAUSED    " if paused else "")+("RELAY   %.1f   /   %.1f"%sim.score if relay else "ELIMINATION")+"      %d SELECTED     %s"%[selected.size(),"OPEN" if spread==3 else "CLOSE"]
+	status.text="%03ds    "%ceil(180-sim.elapsed)+("PAUSED    " if paused else "")+("RELAY   %.1f   /   %.1f"%sim.score if relay else "ELIMINATION")+"      %d SELECTED     %s"%[selected.size(),"OPEN" if spread==3 else "CLOSE"]
 
 func order(p,enemy):
 	for i in selected.size():
@@ -212,7 +212,10 @@ func order(p,enemy):
 		u.hold=false
 		u.goal=null
 		if enemy==null:
-			var dest=sim.free_cell(p+Vector2((i%3-1)*spread if selected.size()>1 else 0,floor(i/3.0)*spread))
+			var offsets=[Vector2.ZERO,Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1)]
+			var dest=sim.free_cell(p+offsets[i]*spread)
+			if dest==null:
+				dest=sim.free_cell(p)
 			if dest!=null:
 				u.goal=Vector2(dest)
 				u.hold=true
@@ -303,4 +306,4 @@ func _physics_process(dt):
 			wave+=1
 			config.set_value("career","wins",wave)
 			config.save(SAVE)
-		button(550,375,340,("VICTORY" if sim.winner==0 else "DEFEAT")+"    /    Return to forge",forge,true)
+		button(550,375,340,["VICTORY","DEFEAT","DRAW"][sim.winner]+"    /    Return to forge",forge,true)
