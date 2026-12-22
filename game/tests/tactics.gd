@@ -7,7 +7,7 @@ func _init():
 	assert(a.cast(0,Vector2.ZERO,wing))
 	assert(not a.cast(1,Vector2.ZERO,wing))
 	assert(wing[0].guard==4.0)
-	assert(not F.valid([[2,0,0,0]]))
+	assert(not F.valid([[2,0,0,0],[0,0,0,0]]))
 	for relay in [true,false]:
 		for wave in 4:
 			a=A.new(F.DEFAULT,relay,wave)

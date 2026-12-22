@@ -8,6 +8,9 @@ var shots = []
 var score = [0.0,0.0]
 var winner = -1
 var relay = true
+var salvage=false
+var deposits=[]
+var collected=0
 var elapsed = 0.0
 var energy=60.0
 var events=[]
@@ -70,11 +73,23 @@ func tactics(dt):
 			events.append(h)
 			hazards.erase(h)
 	for u in troops:
+		if u.venom>0:
+			u.hp-=minf(dt,u.venom)*1.8
+			u.venom=maxf(0,u.venom-dt)
 		u.rush=maxf(0,u.rush-dt)
 		u.guard=maxf(0,u.guard-dt)
 		u.boost=maxf(0,u.boost-dt)
 		if u.hp<=0:
 			continue
+		if u.mod==6:
+			var patient=null
+			for ally in troops:
+				if ally!=u and ally.team==u.team and ally.hp>0 and ally.hp<ally.max_hp and u.pos.distance_to(ally.pos)<4:
+					if patient==null or ally.hp/ally.max_hp<patient.hp/patient.max_hp:
+						patient=ally
+			if patient!=null:
+				var heal=2.1 if Forge.organic(u.row) else 1.6
+				patient.hp=minf(patient.max_hp,patient.hp+dt*heal)
 		if u.row[0]==4:
 			for v in troops:
 				if v.hp>0 and v.team==u.team and v!=u and v.pos.distance_to(u.pos)<4.5:
@@ -83,7 +98,11 @@ func tactics(dt):
 			u.hp=minf(u.max_hp,u.hp+dt*0.8)
 
 
-func _init(rows, objective=true, wave=0):
+func _init(rows, objective=true, wave=0, expedition=false, research={}):
+	salvage=expedition
+	if salvage:
+		for p in [Vector2(-10,-7),Vector2(-9,7),Vector2.ZERO,Vector2(8,-8),Vector2(10,7)]:
+			deposits.append({pos=p,progress=0.0,done=false})
 	relay = objective
 	grid.region = Rect2i(-17,-10,35,21)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -93,10 +112,13 @@ func _init(rows, objective=true, wave=0):
 	var foes = [[3,2,1,0],[2,2,0,1],[2,0,0,0],[3,1,0,0],[2,2,0,0]]
 	if wave>0:
 		foes[4]=[2,wave%3,1,0]
+	if Forge.organic(rows[0]):
+		foes=Forge.DEFAULT
 	for team in 2:
 		var army = [rows,foes][team]
 		for i in army.size():
-			troops.append(Forge.build(army[i],team,Vector2(14*(2*team-1),2.5*(i-(army.size()-1)*0.5))))
+			var rank=research.get(army[i][0],[0,0,0]) if team==0 else [0,0,0]
+			troops.append(Forge.build(army[i],team,Vector2(14*(2*team-1),2.5*(i-(army.size()-1)*0.5)),rank))
 
 func free_cell(point):
 	var p = Vector2i(point.round()).clamp(Vector2i(-17,-10),Vector2i(17,10))
@@ -174,8 +196,22 @@ func tick(dt):
 					damage*=1.5
 					u.rush=0
 				damage*=0.19 if u.team else 0.25
+				if u.mod==3 and target.hp<target.max_hp*0.45:
+					damage*=1.45
+				if u.mod==4:
+					if Forge.organic(u.row):
+						u.hp=minf(u.max_hp,u.hp+damage*0.18)
+					elif u.team==0:
+						energy=minf(100,energy+damage*0.24)
 				target.hp-=damage
-				if u.team==1 and u.row[1]==2:
+				if Forge.organic(u.row):
+					if u.row[1]==0:
+						target.venom=2.5
+					if u.row[1]==1:
+						for victim in troops:
+							if victim.team!=u.team and victim!=target and victim.pos.distance_to(target.pos)<3.2:
+								victim.hp-=damage*0.55
+				if Forge.organic(u.row) and u.row[1]==2:
 					u.hp=min(u.max_hp,u.hp+damage*0.12)
 				shots.append([u,target])
 		elif not u.hold:
@@ -193,6 +229,21 @@ func tick(dt):
 			score[i]+=dt
 		if alive[1-i]==0 or score[i]>=30:
 			winner=i
+	if salvage and alive[0]>0:
+		for d in deposits:
+			if d.done:
+				continue
+			var nearby=[false,false]
+			for unit in troops:
+				if unit.hp>0 and unit.pos.distance_to(d.pos)<=2.6:
+					nearby[unit.team]=true
+			if nearby==[true,false]:
+				d.progress+=dt
+				if d.progress>=2:
+					d.done=true
+					collected+=1
+		if collected>=3:
+			winner=0
 	if alive==[0,0]:
 		winner=2
 	if winner<0 and elapsed>=180:

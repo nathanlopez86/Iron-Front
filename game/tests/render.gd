@@ -13,6 +13,12 @@ func run():
 		g.slot=i
 		g.forge()
 		await capture(str(i))
+	g.switch_house()
+	for i in [0,1]:
+		g.slot=i
+		g.forge()
+		await capture("thorn"+str(i))
+	g.switch_house()
 	g.deploy()
 	g.set_physics_process(false)
 	for i in 450:

@@ -19,10 +19,17 @@ const CORES = [
 	{name="Pulse", cost=0, delay=1.0},
 	{name="Overdrive", cost=21, delay=0.74}]
 const SLOTS = [FRAMES, ARMS, SHELLS, CORES]
+const BROOD=[[3,1,0,0],[2,2,1,0],[2,0,0,1],[3,0,0,0],[2,2,1,1]]
+const ORGANIC=[
+	{name="Spore volley",cost=23,reach=7,hit=9,delay=0.46,pierce=1},
+	{name="Acid cyst",cost=42,reach=10,hit=31,delay=1.86,pierce=4},
+	{name="Leech fangs",cost=11,reach=2.3,hit=23,delay=0.58,pierce=2}]
+const MODULES=["Standard","Outrider","Ward","Assassin","Capacitor","Siege drive","Field medic"]
+const MUTATIONS=["Wild","Longstride","Brood sac","Ravenous","Siphon","Burrower","Symbiote"]
 const DEFAULT = [[1,2,1,0],[0,1,0,0],[0,0,0,1],[1,0,1,0],[4,1,0,0]]
 
 static func cost(row):
-	var points = 0
+	var points = 12 if row.size()==5 and row[4]!=0 else 0
 	for i in 4:
 		points += SLOTS[i][row[i]].cost
 	return points
@@ -37,18 +44,34 @@ static func valid(rows):
 	if not rows is Array or rows.is_empty() or rows.size()>8:
 		return false
 	for row in rows:
-		if not row is Array or row.size()!=4:
+		if not row is Array or row.size() not in [4,5]:
+			return false
+		if row.size()==5 and (not row[4] is int or row[4]<0 or row[4]>=MODULES.size()):
 			return false
 		for i in 4:
-			if not row[i] is int or row[i]<0 or row[i]>=SLOTS[i].size() or (i==0 and row[i] in [2,3]):
+			if not row[i] is int or row[i]<0 or row[i]>=SLOTS[i].size():
 				return false
+		if organic(row)!=organic(rows[0]):
+			return false
 	return total(rows)<=LIMIT
 
-static func build(row, team, pos):
+static func organic(row):
+	return row[0] in [2,3]
+
+static func weapon(row):
+	return (ORGANIC if organic(row) else ARMS)[row[1]]
+
+static func build(row, team, pos, ranks=[0,0,0]):
 	var frame = FRAMES[row[0]]
 	var shell = SHELLS[row[2]]
-	var arm = ARMS[row[1]]
-	return {row=row, team=team, pos=pos, hp=float(frame.hp), max_hp=frame.hp,
-		speed=frame.speed*shell.speed, block=shell.block, arm=arm,
+	var arm = weapon(row).duplicate()
+	var mod=row[4] if row.size()==5 else 0
+	var hp=frame.hp+10*ranks[0]+(25 if mod==2 else 0)
+	arm.hit*=1.0+0.05*ranks[1]
+	var pace=1.0+0.06*ranks[2]+[0.0,0.25,-0.12,0.0,0.0,-0.18,0.0][mod]
+	if mod==5:
+		arm.reach+=1.4 if organic(row) else 2.0
+	return {row=row, team=team, pos=pos, hp=float(hp), max_hp=hp, mod=mod, venom=0.0,
+		speed=frame.speed*shell.speed*pace, block=shell.block, arm=arm,
 		delay=arm.delay*CORES[row[3]].delay, cooldown=0.0, focus=null,
 		goal=null, hold=false, route=[], dest=null, cover=false, guard=0.0, boost=0.0, rush=0.0}
