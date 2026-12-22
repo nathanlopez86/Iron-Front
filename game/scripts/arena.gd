@@ -82,6 +82,7 @@ func tick(dt):
 		if u.goal!=null:
 			walk(u,u.goal,dt)
 			if u.pos.distance_to(u.goal)<0.1:
+				u.pos=u.goal
 				u.goal=null
 		elif dist<=u.arm.reach:
 			if u.cooldown<=0:
@@ -89,6 +90,7 @@ func tick(dt):
 				var damage=max(2,u.arm.hit-max(0,target.block-u.arm.pierce))
 				if target.cover and dist>3:
 					damage*=0.65
+				damage*=0.42
 				target.hp-=damage
 				if u.team==1 and u.row[1]==2:
 					u.hp=min(u.max_hp,u.hp+damage*0.2)
