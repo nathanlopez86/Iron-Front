@@ -4,11 +4,24 @@ In Godot Project Manager choose Import, select game/project.godot and press F5 a
 ## First sortie
 Choose a wing member on the left and click a part on the right to cycle options. Drag the preview to turn it and scroll to zoom. Spend up to 600 points on one to eight machines. Save explicitly in one of three local files. Switch between Relay and Arena with the mode button.
 
-Try ceramic Bastions up front to absorb repeater volleys. Sun lances bypass ceramic plating. Talons bypass some armor and ignore cover at melee range. Thorn Communion melee units recover 20% of damage dealt. Overdrive reduces weapon cooldown by 26%.
+Try ceramic Bastions up front to absorb repeater volleys. Sun lances bypass ceramic plating. Talons bypass some armor and ignore cover at melee range. Thorn Communion melee units recover 12% of damage dealt. Overdrive reduces weapon cooldown by 26%.
 
 Units advance automatically. Pause with P and issue orders while paused. Left click selects, Shift adds and A selects all. Right click terrain to move and hold or an enemy to focus fire. Formation toggles spacing for future moves. H holds position and Space resumes autonomous combat. Esc abandons the sortie.
 
-Amber health bars indicate cover near ruins. Incoming hits beyond three units deal 35% less damage there. In Relay, occupy the gold circle uncontested for 20 cumulative seconds or eliminate all opponents. Arena requires elimination. At 180 seconds the higher relay time wins and ties draw. Wins persist locally and add one rotating enemy after the first win.
+Amber health bars indicate cover near ruins. Incoming hits beyond three units deal 35% less damage there. In Relay, occupy the gold circle uncontested for 30 cumulative seconds or eliminate all opponents. Arena requires elimination. At 180 seconds the higher relay time wins and ties draw. Wins persist locally and change the final enemy’s weapon and add plating after the first win.
+
+## Chassis and command abilities
+Choose Idle, Stride or Fire under the model. The Kestrel hits 50% harder on its first shot within a second of movement. Bastion reduces direct weapon damage by 22% on hold. Halo repairs nearby allies for 1.6 hull per second within 4.5 m. Watch for six-legged Briars and floating Blooms that regenerate 0.8 hull per second.
+
+Zoom with the wheel and drag with the middle button to pan. F orders selected units to the current relay, which shifts every 14 seconds. Units hold on arrival. Use Space to resume pursuit. A red circle marks a Thorn barrage. Leave before it lands or use Barrier.
+
+| Key | Charge | Effect |
+| --- | --- | --- |
+| Q | 35 | Barrier reduces incoming damage by 75% for 4 seconds on selected units. |
+| E | 45 | Strike at the cursor hits enemies for 39 after 1.25 seconds. The HUD button lets you aim with left click and cancel with right click. |
+| R | 30 | Surge increases speed by 60% and cooldown recovery by 85% for 5 seconds on selected units. |
+
+Charge starts at 60 and recovers 3.4 per second up to 100. Try sending the Bastions to the ring, then striking the cluster of Briars as they converge. Keep Halo close enough to repair the front line.
 
 ## Validation and limits
 From game/ run these commands with Godot on PATH.
@@ -16,9 +29,12 @@ From game/ run these commands with Godot on PATH.
     godot --headless --editor --quit
     godot --headless -s tests/sim.gd
     godot --headless -s tests/play.gd
+    godot --headless -s tests/rigs.gd
+    godot --headless -s tests/tactics.gd
+    godot -s tests/render.gd
 
-Linux Godot 4.7.2 headless only. Check output for script errors. The scene test drives methods directly and uses user://qa-wings.cfg. Windows 4.8 import, rendered layout, physical input, sound quality and 1080p performance need testing.
+Linux Godot 4.7.2 with headless tests and software OpenGL screenshots. The last command requires a display and writes screenshots under user://. Check output for script errors. The scene test drives methods directly and uses user://qa-wings.cfg. Windows 4.8 import, physical input, sound quality and 1080p performance need testing.
 
-This early slice has one map, one playable house and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Movement uses body bob and melee uses a short lunge. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. No commanders, campaign, research tree or production assets yet. Shadows are the only quality toggle.
+This early slice has one map, one playable house and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. No commanders, campaign, research tree or production assets yet. Shadows are the only quality toggle.
 
-Equipment and stats live in scripts/forge.gd, simulation in arena.gd, procedural geometry in art.gd and scene control in front.gd. Meshes, materials, motion and weapon sound are generated by project code. No third-party asset packs are required.
+Equipment and stats live in scripts/forge.gd, simulation in arena.gd, procedural geometry in art.gd and rig.gd and scene control in front.gd. Meshes, materials, motion and weapon sound are generated by project code. No third-party asset packs are required.

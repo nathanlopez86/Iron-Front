@@ -3,7 +3,7 @@ const F=preload("../scripts/forge.gd")
 const A=preload("../scripts/arena.gd")
 func _init():
 	assert(F.valid(F.DEFAULT))
-	assert(F.total(F.DEFAULT)==560)
+	assert(F.total(F.DEFAULT)==582)
 	assert(not F.valid([[9,0,1,0]]))
 	assert(not F.valid(F.DEFAULT+[[0,0,0,0]]))
 	for mode in [true,false]:

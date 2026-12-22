@@ -6,7 +6,8 @@ const FRAMES = [
 	{name="Kestrel", cost=56, hp=78, speed=4.5, scale=0.83},
 	{name="Bastion", cost=91, hp=160, speed=2.8, scale=1.12},
 	{name="Briar", cost=62, hp=93, speed=4.1, scale=0.91},
-	{name="Bloom", cost=101, hp=170, speed=2.6, scale=1.15}]
+	{name="Bloom", cost=101, hp=170, speed=2.6, scale=1.04},
+	{name="Halo", cost=78, hp=85, speed=3.5, scale=0.93}]
 const ARMS = [
 	{name="Arc repeater", cost=23, reach=8, hit=9, delay=0.32, pierce=0},
 	{name="Sun lance", cost=42, reach=12, hit=39, delay=1.85, pierce=6},
@@ -18,7 +19,7 @@ const CORES = [
 	{name="Pulse", cost=0, delay=1.0},
 	{name="Overdrive", cost=21, delay=0.74}]
 const SLOTS = [FRAMES, ARMS, SHELLS, CORES]
-const DEFAULT = [[1,2,1,0],[0,1,0,0],[0,0,0,1],[1,0,1,0],[0,1,0,0]]
+const DEFAULT = [[1,2,1,0],[0,1,0,0],[0,0,0,1],[1,0,1,0],[4,1,0,0]]
 
 static func cost(row):
 	var points = 0
@@ -39,7 +40,7 @@ static func valid(rows):
 		if not row is Array or row.size()!=4:
 			return false
 		for i in 4:
-			if not row[i] is int or row[i]<0 or row[i]>=[2,3,2,2][i]:
+			if not row[i] is int or row[i]<0 or row[i]>=SLOTS[i].size() or (i==0 and row[i] in [2,3]):
 				return false
 	return total(rows)<=LIMIT
 
@@ -50,4 +51,4 @@ static func build(row, team, pos):
 	return {row=row, team=team, pos=pos, hp=float(frame.hp), max_hp=frame.hp,
 		speed=frame.speed*shell.speed, block=shell.block, arm=arm,
 		delay=arm.delay*CORES[row[3]].delay, cooldown=0.0, focus=null,
-		goal=null, hold=false, route=[], dest=null, cover=false}
+		goal=null, hold=false, route=[], dest=null, cover=false, guard=0.0, boost=0.0, rush=0.0}

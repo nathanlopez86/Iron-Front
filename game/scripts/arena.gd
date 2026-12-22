@@ -9,6 +9,79 @@ var score = [0.0,0.0]
 var winner = -1
 var relay = true
 var elapsed = 0.0
+var energy=60.0
+var events=[]
+var hazards=[]
+var next_barrage=7.0
+var next_shift=14.0
+var center=Vector2.ZERO
+var moves=0
+const SITES=[Vector2.ZERO,Vector2(4,-7),Vector2(-4,7)]
+const COST=[35,45,30]
+
+func cast(id,p,group):
+	if winner>=0 or energy<COST[id]:
+		return false
+	if id==1:
+		hazards.append({pos=p,time=1.25,team=0,radius=3.6})
+	else:
+		if group.is_empty():
+			return false
+		for u in group:
+			if id==0:
+				u.guard=4.0
+			else:
+				u.boost=5.0
+	energy-=COST[id]
+	return true
+
+func tactics(dt):
+	events.clear()
+	energy=minf(100,energy+dt*3.4)
+	if relay and elapsed>=next_shift:
+		next_shift+=14
+		moves+=1
+		center=SITES[moves%3]
+		for u in troops:
+			if u.team==1 and u.hp>0:
+				u.goal=center
+	if elapsed>=next_barrage:
+		next_barrage+=10
+		var best=-1
+		var mark=Vector2.ZERO
+		for u in troops:
+			if u.team or u.hp<=0:
+				continue
+			var nearby=0
+			for v in troops:
+				if not v.team and v.hp>0 and v.pos.distance_to(u.pos)<3.2:
+					nearby+=1
+			if nearby>best:
+				best=nearby
+				mark=u.pos
+		if best>0:
+			hazards.append({pos=mark,time=2.65,team=1,radius=3.2})
+	for h in hazards.duplicate():
+		h.time-=dt
+		if h.time<=0:
+			for u in troops:
+				if u.hp>0 and u.team!=h.team and u.pos.distance_to(h.pos)<=h.radius:
+					u.hp-=(23 if h.team else 39)*(0.25 if u.guard>0 else 1.0)
+			events.append(h)
+			hazards.erase(h)
+	for u in troops:
+		u.rush=maxf(0,u.rush-dt)
+		u.guard=maxf(0,u.guard-dt)
+		u.boost=maxf(0,u.boost-dt)
+		if u.hp<=0:
+			continue
+		if u.row[0]==4:
+			for v in troops:
+				if v.hp>0 and v.team==u.team and v!=u and v.pos.distance_to(u.pos)<4.5:
+					v.hp=minf(v.max_hp,v.hp+dt*1.6)
+		if u.row[0]==3:
+			u.hp=minf(u.max_hp,u.hp+dt*0.8)
+
 
 func _init(rows, objective=true, wave=0):
 	relay = objective
@@ -19,7 +92,7 @@ func _init(rows, objective=true, wave=0):
 		grid.fill_solid_region(Rect2i(rock-Vector2i.ONE,Vector2i(3,3)))
 	var foes = [[3,2,1,0],[2,2,0,1],[2,0,0,0],[3,1,0,0],[2,2,0,0]]
 	if wave>0:
-		foes.append([2, wave%3,0,0])
+		foes[4]=[2,wave%3,1,0]
 	for team in 2:
 		var army = [rows,foes][team]
 		for i in army.size():
@@ -42,7 +115,8 @@ func walk(u, point, dt):
 			u.route.pop_front()
 	if u.route.size():
 		var next = Vector2(u.route[0])
-		u.pos=u.pos.move_toward(next,dt*u.speed)
+		u.rush=1.0
+		u.pos=u.pos.move_toward(next,dt*u.speed*(1.6 if u.boost>0 else 1.0))
 		if u.pos==next:
 			u.route.pop_front()
 
@@ -51,6 +125,8 @@ func tick(dt):
 	if winner>=0:
 		return
 	elapsed+=dt
+	tactics(dt)
+	separate(dt)
 	var alive=[0,0]
 	var inside=[0,0]
 	for u in troops:
@@ -77,7 +153,7 @@ func tick(dt):
 					best=priority
 		if target==null:
 			continue
-		u.cooldown=max(0,u.cooldown-dt)
+		u.cooldown=max(0,u.cooldown-dt*(1.85 if u.boost>0 else 1.0))
 		var dist=u.pos.distance_to(target.pos)
 		if u.goal!=null:
 			walk(u,u.goal,dt)
@@ -90,28 +166,56 @@ func tick(dt):
 				var damage=max(2,u.arm.hit-max(0,target.block-u.arm.pierce))
 				if target.cover and dist>3:
 					damage*=0.65
-				damage*=0.42
+				if target.guard>0:
+					damage*=0.25
+				if target.row[0]==1 and target.hold:
+					damage*=0.78
+				if u.row[0]==0 and u.rush>0:
+					damage*=1.5
+					u.rush=0
+				damage*=0.19 if u.team else 0.25
 				target.hp-=damage
 				if u.team==1 and u.row[1]==2:
-					u.hp=min(u.max_hp,u.hp+damage*0.2)
+					u.hp=min(u.max_hp,u.hp+damage*0.12)
 				shots.append([u,target])
 		elif not u.hold:
-			if relay and u.focus==null and u.pos.length()>3 and dist>6:
-				walk(u,Vector2.ZERO,dt)
+			if relay and u.focus==null and u.pos.distance_to(center)>3 and dist>6:
+				walk(u,center,dt)
 			else:
 				walk(u,target.pos,dt)
 	for u in troops:
 		if u.hp>0:
 			alive[u.team]+=1
-			if u.pos.length()<=3.5:
+			if u.pos.distance_to(center)<=3.5:
 				inside[u.team]+=1
 	for i in 2:
 		if relay and inside[i]>0 and inside[1-i]==0:
 			score[i]+=dt
-		if alive[1-i]==0 or score[i]>=20:
+		if alive[1-i]==0 or score[i]>=30:
 			winner=i
+	if alive==[0,0]:
+		winner=2
 	if winner<0 and elapsed>=180:
 		if score[0]==score[1]:
 			winner=2
 		else:
 			winner=0 if score[0]>score[1] else 1
+
+func separate(dt):
+	for i in troops.size():
+		var u=troops[i]
+		if u.hp<=0:
+			continue
+		for j in range(i):
+			var v=troops[j]
+			if v.hp<=0:
+				continue
+			var delta=u.pos-v.pos
+			var space=(Forge.FRAMES[u.row[0]].scale+Forge.FRAMES[v.row[0]].scale)*0.9
+			if delta.length()>=space:
+				continue
+			var push=(delta.normalized() if delta.length()>0 else Vector2.RIGHT)*minf(space-delta.length(),dt*3)*0.5
+			for unit in [u,v]:
+				var pos=unit.pos+(push if unit==u else -push)
+				if unit.goal==null and not unit.hold and absf(pos.x)<=17 and absf(pos.y)<=10 and free_cell(pos)!=null:
+					unit.pos=pos
