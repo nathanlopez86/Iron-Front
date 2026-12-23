@@ -1,8 +1,9 @@
 extends RefCounted
 
-const SKILLS=["Paint target","Shockwave","Snare","Spore storm","Restoration"]
-const HELP=["Expose nearest foe within 12 for 6s. Direct hits deal +45%.","Stun enemies within 4.5 for 2s and hit for 18.","Trap and expose nearest foe within 7 for 2s.","Poison foes within 7 for 8s and inflict 12 damage.","Heal all allies within 6 for 28 hull."]
-const COOLDOWNS=[13.0,18.0,11.0,17.0,20.0]
+const SKILLS=["Paint target","Shockwave","Snare","Spore storm","Restoration","Blood writ","Kneel"]
+const HELP=["Expose nearest foe within 12 for 6s. Direct hits deal +45%.","Stun enemies within 4.5 for 2s and hit for 18.","Trap and expose nearest foe within 7 for 2s.","Poison foes within 7 for 8s and inflict 12 damage.","Heal all allies within 6 for 28 hull.","Expose nearest within 9 for 5s. Strike for 14 or 45 below 35% HP.","Stun foes within 5 for 1.5s. Gain a 3s barrier."]
+const COOLDOWNS=[13.0,18.0,11.0,17.0,20.0,12.0,18.0]
+const RADIUS=[12.0,4.5,7.0,7.0,6.0,9.0,5.0]
 const BIDS=["No casualties","Break their line","Blitz"]
 const TERMS=["Win with everyone alive","Win with 6 crossfire or exposed hits","Win in 35 seconds"]
 const POINTS=[Vector2(-2,-7),Vector2(0,0),Vector2(2,7)]
@@ -91,23 +92,27 @@ func update(arena,dt):
 			unit.sector=pick
 			index+=1
 
-func signature(arena,u):
-	if u==null or u.hp<=0 or u.team!=0 or u.reuse>0 or u.stun>0 or arena.winner>=0:
+func signature(arena,u,enemy_cast=false):
+	if u==null or u.hp<=0 or u.team!=int(enemy_cast) or u.reuse>0 or u.stun>0 or arena.winner>=0:
 		return false
 	var kind=u.row[0]
-	var radius=[12.0,4.5,7.0,7.0,6.0][kind]
+	if enemy_cast and kind<5:
+		return false
+	var radius=RADIUS[kind]
 	var targets=[]
 	for v in arena.troops:
-		if v.hp<=0 or v.team!=int(kind!=4) or u.pos.distance_to(v.pos)>radius:
+		if v.hp<=0 or v.team!=(0 if enemy_cast else int(kind!=4)) or u.pos.distance_to(v.pos)>radius:
 			continue
 		if kind==4 and v.hp>=v.max_hp:
 			continue
 		targets.append(v)
+	if enemy_cast and (targets.is_empty() or (kind==6 and targets.size()<2)):
+		return false
 	if targets.is_empty():
 		announce("No wounded allies in reach" if kind==4 else "No enemy in reach")
 		return false
 	targets.sort_custom(func(a,b):return u.pos.distance_squared_to(a.pos)<u.pos.distance_squared_to(b.pos))
-	if kind in [0,2]:
+	if kind in [0,2,5]:
 		targets.resize(1)
 	for v in targets:
 		match kind:
@@ -124,8 +129,21 @@ func signature(arena,u):
 			4:
 				healing+=roundi(minf(28,v.max_hp-v.hp))
 				v.hp=minf(v.max_hp,v.hp+28)
+			5:
+				v.exposed=maxf(v.exposed,5)
+				var wound=45 if v.hp<v.max_hp*0.35 else 14
+				u.dealt+=minf(wound,v.hp)
+				v.hp-=wound
+				if v.hp<=0:
+					arena.direct_kill(u)
+			6:
+				v.stun=maxf(v.stun,1.5)
+				u.guard=maxf(u.guard,3)
 		effects.append([v.pos,kind])
 	u.reuse=COOLDOWNS[kind]
+	if enemy_cast:
+		announce("Court   /   Enemy used "+SKILLS[kind])
+		return true
 	casts+=1
 	earn(12)
 	announce("%s   /   %d affected"%[SKILLS[kind],targets.size()])

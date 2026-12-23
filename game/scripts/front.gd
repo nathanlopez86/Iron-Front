@@ -10,6 +10,7 @@ var home_mode=[]
 var boss_info
 var boss_meter
 var war=Career.new()
+var court_enemy=false
 var mission=0
 var page="forge"
 var report={}
@@ -76,7 +77,7 @@ var reserve_bar
 var reinforce
 var assault
 var threat_ring
-const ROLES=["KESTREL    /    +50% opening hit after moving","BASTION    /    22% less damage on hold","BRIAR    /    Leech fangs restore hull","BLOOM    /    Regenerates in combat","HALO    /    Repairs allies within 4.5 m"]
+const ROLES=["KESTREL    /    +50% opening hit after moving","BASTION    /    22% less damage on hold","BRIAR    /    Leech fangs restore hull","BLOOM    /    Regenerates in combat","HALO    /    Repairs allies within 4.5 m","HARRIER    /    Direct kill grants 3s Surge","RECTOR    /    Direct kill heals nearby Court allies for 20"]
 const CHASSIS=[0,1,4]
 var spread=2
 var sound=AudioStreamPlayer.new()
@@ -212,7 +213,7 @@ func forge(note=""):
 	preview.rotation.y=angle+PI
 	label_at(45,20,"IRON FRONT",36)
 	var bio=F.organic(row)
-	button(46,82,320,("THORN COMMUNION" if bio else "VESPER FOUNDRY")+"    ⇄",switch_house,true)
+	button(46,82,320,F.HOUSES[F.house(row)].to_upper()+"    ⇄",switch_house,true).tooltip_text="Cycle faction    /    Vesper Foundry, Thorn Communion, Aurum Court"
 	var total=F.total(rows)
 	label_at(46,135,"WING     %d / 600 PT"%total,24,Art.FIRE if total>600 else Art.BONE)
 	for i in rows.size():
@@ -227,10 +228,13 @@ func forge(note=""):
 	label_at(46,709,"SAVE FAILED" if save_error else note,16,Art.GOLD)
 	button(46,747,155,"Shadows   "+("ON" if light.shadow_enabled else "OFF"),toggle_light)
 	button(211,747,155,"Gore   "+("ON" if gore else "OFF"),toggle_gore,gore)
-	label_at(1072,34,("GENOME" if bio else "ASSEMBLY")+"    /    %02d"%(slot+1),23)
+	label_at(1072,34,("BLOODLINE" if row[0]>=5 else ("GENOME" if bio else "ASSEMBLY"))+"    /    %02d"%(slot+1),23)
 	var module=row[4] if row.size()>4 else 0
 	var labels=["STRAIN","ORGAN","CARAPACE","METABOLISM","MUTATION"] if bio else ["CHASSIS","WEAPON","PLATING","REACTOR","SPECIALIZATION"]
 	var items=[F.FRAMES[row[0]].name,F.weapon(row).name,["Hide","Osteoderm"][row[2]] if bio else F.SHELLS[row[2]].name,["Dormant","Frenzy"][row[3]] if bio else F.CORES[row[3]].name,(F.MUTATIONS if bio else F.MODULES)[module]]
+	if row[0]>=5:
+		labels=["CASTE","ARMAMENT","REGALIA","ENDOCRINE","GENE SPLICE"]
+		items=F.regalia(row)
 	for i in 5:
 		label_at(1072,83+i*70,labels[i],13,Art.GOLD)
 		var cost=F.SLOTS[i][row[i]].cost if i<4 else (12 if module else 0)
@@ -251,12 +255,14 @@ func forge(note=""):
 		buy.tooltip_text=["All of this chassis gain 10 hull","All of this chassis gain 5% base damage","All of this chassis gain 6% speed"][j]
 		buy.disabled=level>=3 or ore<level+2
 	label_at(433,16,"ALLOY    %02d       /       CORES    %02d       /       OPERATION    %02d"%[ore,war.shards,war.stage+1],20,Art.GOLD)
-	label_at(433,50,"%s    •    %s"%[mission_name(),Career.GOALS[mode]],17,Art.ICE)
+	label_at(433,50,"%s    •    %s"%[mission_name(),Career.GOALS[mode]]+("   /   vs Court" if court_enemy and mission<0 else ""),17,Art.ICE)
 	button(432,654,99,"Idle",func(): demo=0; forge(),demo==0)
 	button(539,654,99,"Stride",func(): demo=1; forge(),demo==1)
 	button(646,654,99,"Fire",func(): demo=2; forge(),demo==2)
 	button(753,654,257,"Orders   /   "+Career.TACTICS[u.stance],change_stance,true).tooltip_text=Career.HINTS[u.stance]
 	var traits=["Poison   /   1.8 damage per second for 2.5 s","Splash   /   55% damage within 3.2 m","Drain   /   Heal 12% of damage"] if bio else ["Rapid fire   /   Best against light armor","Piercing shot   /   Ignores 6 armor","Melee   /   Bypasses ranged cover"]
+	if row[0]>=5:
+		traits=["Nailcaster   /   Hits extend exposure by 0.4s, up to 6s","Judgment bow   /   +40% damage against exposed foes","Goreblade   /   +60% damage below 35% enemy hull"]
 	label_at(441,712,traits[row[1]],16,Art.ICE)
 	label_at(441,743,ROLES[row[0]],16,Art.BONE)
 	var pending=war.points(pilot(slot))
@@ -268,7 +274,7 @@ func forge(note=""):
 
 func cycle(i,direction=1):
 	if i==0:
-		var options=[2,3] if F.organic(rows[slot]) else CHASSIS
+		var options=[CHASSIS,[2,3],[5,6]][F.house(rows[slot])]
 		rows[slot][0]=options[posmod(options.find(rows[slot][0])+direction,options.size())]
 	elif i==4:
 		if rows[slot].size()==4:
@@ -279,12 +285,12 @@ func cycle(i,direction=1):
 	forge()
 
 func recruit():
-	rows.append([2 if F.organic(rows[0]) else 0,2,0,0])
+	rows.append([[0,2,5][F.house(rows[0])],2,0,0])
 	slot=rows.size()-1
 	forge()
 
 func remove_unit():
-	var crew=war.assignments[int(F.organic(rows[0]))]
+	var crew=war.assignments[F.house(rows[0])]
 	crew.append(crew.pop_at(slot))
 	rows.remove_at(slot)
 	slot=max(0,slot-1)
@@ -293,7 +299,7 @@ func remove_unit():
 func save_army():
 	if F.valid(rows):
 		config.set_value("files",str(bank),rows.duplicate(true))
-		config.set_value("crew",str(bank),war.assignments[int(F.organic(rows[0]))].duplicate())
+		config.set_value("crew",str(bank),war.assignments[F.house(rows[0])].duplicate())
 		persist()
 		forge("Wing saved" if config.save(SAVE)==OK else "Save failed")
 
@@ -301,7 +307,7 @@ func load_army():
 	var saved=config.get_value("files",str(bank),[])
 	if F.valid(saved):
 		rows=saved.duplicate(true)
-		var family=int(F.organic(rows[0]))
+		var family=F.house(rows[0])
 		war.assignments[family]=config.get_value("crew",str(bank),war.assignments[family]).duplicate()
 		slot=0
 		forge("Wing loaded")
@@ -335,7 +341,7 @@ func deploy(planning=false):
 	site_models.clear()
 	allies.clear()
 	persist()
-	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode==3)
+	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode==3,court_enemy and mission<0)
 	for i in rows.size():
 		war.apply_to(sim.troops[i],pilot(i))
 	war.apply_charter(sim)
@@ -681,7 +687,7 @@ func _physics_process(dt):
 		if u.hp<=0:
 			u.node.hide()
 			aftermath.remains(u,dest)
-			cue(SLIME if F.organic(u.row) and gore else CRUNCH)
+			cue(SLIME if F.living(u.row) and gore else CRUNCH)
 			shake=maxf(0.08,shake)
 			selected.erase(u)
 			continue
@@ -702,7 +708,13 @@ func _physics_process(dt):
 		var start=a.body.fire()
 		var end=point(b.pos)+Vector3.UP
 		var tint=Art.FIRE if a.team else Art.ICE
-		if F.organic(a.row):
+		if a.row[0]>=5:
+			tint=Art.GOLD
+			if a.row[1]==2:
+				art.plume(world,end,Art.GOLD,1.12,Art.SPARK,0.16)
+			else:
+				art.plume(world,start,Art.GOLD,1.34,Art.FLASH,0.1)
+		elif F.organic(a.row):
 			tint=Color("bed764")
 			if a.row[1]!=2:
 				art.plume(world,end,tint,1.65,Art.SMOKE,0.49)
@@ -717,7 +729,7 @@ func _physics_process(dt):
 				t.tween_property(bolt,"scale",Vector3(0.001,0.001,length),0.18 if a.row[1]==1 else 0.08)
 				t.tween_callback(bolt.queue_free)
 		aftermath.hit(b,point(dir.normalized()),a.row[1]!=0)
-		if not F.organic(b.row) or not gore:
+		if not F.living(b.row) or not gore:
 			impact(end,tint,0.4 if a.row[1]==0 else 0.85)
 		if not sound.playing or a.row[1]==1:
 			discharge(a.row,a.body.mass)
@@ -796,6 +808,10 @@ func inspect_enemy(mouse):
 		advice="Use cover against piercing shots."
 	elif target.block>=3:
 		advice="Bring piercing weapons or use Strike."
+	if target.row[0]==5:
+		advice="Finish Harriers before they chain kills."
+	if target.row[0]==6:
+		advice="Spread out to avoid their group stun."
 	if target.relic==4:
 		nameplate+="   /   HEALER"
 		advice="Restores nearby allies. Focus fire here."
@@ -843,9 +859,10 @@ func cycle_mode():
 	forge()
 
 func switch_house():
-	var bio=F.organic(rows[0])
-	reserve[bio]=rows
-	rows=reserve.get(not bio,(F.DEFAULT if bio else F.BROOD).duplicate(true))
+	var faction=F.house(rows[0])
+	reserve[faction]=rows
+	faction=(faction+1)%3
+	rows=reserve.get(faction,[F.DEFAULT,F.BROOD,F.COURT][faction].duplicate(true))
 	slot=0
 	forge()
 
@@ -897,7 +914,7 @@ func reverse_cycle(event,index):
 
 func comparison(row,index):
 	var bio=F.organic(row)
-	var options=[2,3] if bio else CHASSIS
+	var options=[CHASSIS,[2,3],[5,6]][F.house(row)]
 	var count=options.size() if index==0 else (F.MODULES.size() if index==4 else F.SLOTS[index].size())
 	var lines=["Left click next    /    Right click previous"]
 	for i in count:
@@ -908,11 +925,13 @@ func comparison(row,index):
 		var u=F.build(candidate,0,Vector2.ZERO,ranks.get(candidate[0],[0,0,0]))
 		war.apply_to(u,pilot(slot))
 		var names=[F.FRAMES[candidate[0]].name,u.arm.name,["Hide","Osteoderm"][candidate[2]] if bio else F.SHELLS[candidate[2]].name,["Dormant","Frenzy"][candidate[3]] if bio else F.CORES[candidate[3]].name,(F.MUTATIONS if bio else F.MODULES)[candidate[4]]]
+		if candidate[0]>=5:
+			names=F.regalia(candidate)
 		lines.append("%s   ·   %d pt   /   %d HP   /   %.1f speed   /   %.1f range   /   %.1f DPS"%[names[index],F.cost(candidate),u.max_hp,u.speed,u.arm.reach,0.25*u.arm.hit/u.delay])
 	return "\n".join(lines)
 
 func pilot(i):
-	return war.assignments[int(F.organic(rows[0]))][i]
+	return war.assignments[F.house(rows[0])][i]
 
 func toggle_light():
 	light.shadow_enabled=not light.shadow_enabled
@@ -990,7 +1009,7 @@ func workshop():
 	label_at(363,739,"HULL   %d      ARMOR   %d      SPEED   %.1f      REACH   %.1f      BASE DPS    %.1f"%[kit.max_hp,kit.block,kit.speed,kit.arm.reach,kit.arm.hit*0.25/kit.delay],18,Art.ICE)
 
 func swap_crew():
-	var team=war.assignments[int(F.organic(rows[0]))]
+	var team=war.assignments[F.house(rows[0])]
 	var old=team[slot]
 	if rows.size()<8:
 		team[slot]=team.pop_at(rows.size())
@@ -1035,6 +1054,7 @@ func map_page():
 	label_at(1035,443,"FREE BATTLES    /    Replay anytime",16,Art.GOLD)
 	for i in 4:
 		button(1035,477+i*51,345,["Salvage","Relay","Elimination","Dominion   /   Three sectors"][i],free_battle.bind(i),mission<0 and mode==i)
+	button(1035,750,345,"Free battle foe    /    "+("Aurum Court" if court_enemy else "Standard"),toggle_enemy,court_enemy)
 	label_at(55,696,"Win the front mission to advance. Clear the Black Gate to start a harder campaign.",18)
 	label_at(55,736,"COMMAND MEDALS    %d / 39    •    Earn medals to unlock new starting orders."%war.honors(),16,Art.ICE)
 	button(1035,699,345,"Medals    /    "+Career.CHARTERS[war.charter][0],honors_page,true)
@@ -1075,6 +1095,10 @@ func set_charter(index):
 func choose_doctrine(d):
 	war.doctrine=d
 	persist()
+	map_page()
+
+func toggle_enemy():
+	court_enemy=not court_enemy
 	map_page()
 
 func free_battle(index):
@@ -1397,7 +1421,7 @@ func refresh_command():
 		skill_button.text="X    "+Cmd.SKILLS[kind]+("   %.1fs"%u.reuse if u.reuse>0 else "    READY")
 		range_ring.visible=true
 		range_ring.position=point(u.pos)+Vector3.UP*0.042
-		range_ring.scale=Vector3.ONE*[12.0,4.5,7.0,7.0,6.0][kind]
+		range_ring.scale=Vector3.ONE*Cmd.RADIUS[kind]
 
 func _input(event):
 	if page=="battle" and anchor!=null and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:

@@ -1,6 +1,6 @@
 extends RefCounted
 
-const NAMES=["Voss","Cinder","Morrow","Slate","Karn","Ash","Vigil","Thane","Spite","Carrion","Grief","Hollow","Gore","Thirst","Blight","Maw"]
+const NAMES=["Voss","Cinder","Morrow","Slate","Karn","Ash","Vigil","Thane","Spite","Carrion","Grief","Hollow","Gore","Thirst","Blight","Maw","Vey","Iria","Ors","Lyss","Kehl","Sera","Tor","Nyra"]
 const THRESHOLDS=[0,30,80,150,245,365,515]
 const TALENTS=[
 	["Executioner","35% more damage against targets below half health."],
@@ -40,7 +40,7 @@ var owned=[]
 var shards=0
 var stage=0
 var deployments=0
-var assignments=[[0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14,15]]
+var assignments=[[0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14,15],[16,17,18,19,20,21,22,23]]
 var doctrine=0
 var stance={}
 const TACTICS=["Advance","Hunt wounded","Skirmish","Secure objectives"]
@@ -49,6 +49,10 @@ const HINTS=["Attack nearby enemies","Focus weakened enemies in range","Back awa
 func read_data(cfg):
 	for field in ["xp","talents","equipped","owned","shards","stage","deployments","assignments","doctrine","stance","medals","records","charter"]:
 		set(field,cfg.get_value("war",field,get(field)))
+
+	if assignments.size()==2:
+		assignments=assignments.duplicate(true)
+		assignments.append(range(16,24))
 
 func write_data(cfg):
 	for field in ["xp","talents","equipped","owned","shards","stage","deployments","assignments","doctrine","stance","medals","records","charter"]:

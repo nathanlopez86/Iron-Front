@@ -1,7 +1,18 @@
-# Iron Front • The Rift
+# Iron Front • Aurum Court
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
+
+## Aurum Court
+
+The Court breeds its heirs in gravity vaults, reinforcing their bones with mineral lattices and grafting a second adrenal gland beneath the heart. A noble inherits a name only after killing the previous bearer. Rectors carry the names of dead rivals engraved inside their crowns.
+
+Click the faction name beneath Iron Front until Aurum Court appears. The four-person starter retinue costs 572 points. Choose two gene splices with the spare 28 points. Each costs 12. The Court has eight veterans with separate XP and equipment. You can also face the Court by changing Free battle foe on the War Map before selecting a free battle. This opponent setting lasts for the session.
+
+- Select Iria (2) and press X within 9 m. Blood writ exposes the nearest enemy for five seconds and deals 14 damage, rising to 45 below 35% health. Harriers gain three seconds of Surge on a direct kill.
+- Focus Ors and Lyss on the exposed target. Nailcaster hits extend existing exposure by 0.4 seconds up to six seconds. Judgment bows deal 40% extra damage against exposed foes.
+- Send Vey (1) into a group and press X. Kneel stuns enemies within 5 m for 1.5 seconds and grants a three-second barrier. Land Strike during the stun for extra damage.
+- Goreblades deal 60% more damage below 35% enemy health. A Rector's direct kill restores 20 health to the Rector and each living ally within 6 m. Keep the retinue close enough to benefit and scatter when artillery targets the group.
 
 ## The Rift
 
@@ -45,6 +56,8 @@ Watch for smoke from damaged machines and blood trails from moving creatures bel
 | Bastion | Stun nearby enemies for two seconds and inflict 18 damage | 18 s |
 | Briar | Stun and expose the nearest enemy within seven for two seconds | 11 s |
 | Bloom | Poison nearby foes for eight seconds and deal 12 immediate damage | 17 s |
+| Harrier | Blood writ marks and wounds the nearest foe | 12 s |
+| Rector | Kneel stuns nearby foes and grants a barrier | 18 s |
 | Halo | Restore up to 28 hull to each ally within six | 20 s |
 
 Hit a stunned target with E to increase strike damage by 50%. Earn reserve from abilities, coordinated attacks, direct kills, objectives and blocking artillery. At 100 reserve you can use one of two wing orders per battle. G reinforces living allies with 25% repair and three seconds of protection. B resets signature cooldowns and grants six seconds of Surge.
@@ -57,7 +70,7 @@ Win while meeting your selected objective to collect an extra core and a medal. 
 2. Pick a fast Kestrel or Briar. Click Orders until it says Secure objectives. Put another ranged unit on Skirmish so it retreats between shots. Switch between individual units in battle using 1–8.
 3. Open War Map to inspect the six operations, rewards and wing doctrines. Select the front operation and deploy. A victory advances the campaign. Cleared missions can be replayed. After the Black Gate a tougher cycle starts, with enemy health increases capped at 70.
 4. Finish the sortie for the report. Defeats and draws grant 1 alloy and at least 15 XP per deployed veteran. Wins grant at least 30 XP and the listed payout. Survivors earn 5 extra XP. Damage and caches also earn XP. Leaving early via Esc keeps secured cache alloy but forfeits the report rewards.
-5. Click Veterans. The first victory reaches level 2. Spend one point per level on up to three different skills, two ranks each. Rank effects stack, with Last Stand applying its damage reduction multiplicatively. Reset training for free. Rotate reserve to bring in another veteran. Your sixteen veterans keep their progress when changing equipment.
+5. Click Veterans. The first victory reaches level 2. Spend one point per level on up to three different skills, two ranks each. Rank effects stack, with Last Stand applying its damage reduction multiplicatively. Reset training for free. Rotate reserve to bring in another veteran. Your 24 veterans keep their progress when changing equipment.
 6. Spend your first core on Furnace Heart for more damage at the cost of durability. Relics can move between veterans for free. Crafting permanently unlocks a single copy. Equip up to one per veteran. Each faction maintains its own veteran assignments.
 
 The active valid roster saves on deployment, campaign or armory entry and upgrades. Save manually before closing to keep last-minute edits. The three army files also store crew assignments. Veteran gear, training, orders, chassis research and doctrine are shared career state. A manual order takes precedence over veteran behavior. Press Space to resume autonomous behavior.
@@ -73,7 +86,7 @@ In the forge, select a chassis and spend 2, 3 or 4 alloy per rank below its prev
 The Thorn Communion trades direct fire for poison, acid splash and life drain. Its Siphon specialization recovers additional health. The Foundry Capacitor converts direct hits into command charge. The command abilities below are shared across factions.
 
 ## First sortie
-Choose a wing member on the left and click a part on the right to cycle options. Drag the preview to turn it and scroll to zoom. Spend up to 600 points on one to eight machines. Save explicitly in one of three local files. Use War Map to launch free battles.
+Choose a wing member on the left and click a part on the right to cycle options. Drag the preview to turn it and scroll to zoom. Spend up to 600 points on one to eight units. Save explicitly in one of three local files. Use War Map to launch free battles.
 
 Try ceramic Bastions up front to absorb repeater volleys. Sun lances bypass ceramic plating. Talons bypass some armor and ignore cover at melee range. Thorn Communion melee units recover 12% of damage dealt. Overdrive reduces weapon cooldown by 26%.
 
@@ -84,7 +97,7 @@ Amber health bars indicate cover near ruins. Incoming hits beyond three units de
 ## Chassis and command abilities
 Choose Idle, Stride or Fire under the model. The Kestrel hits 50% harder on its first shot within a second of movement. Bastion reduces direct weapon damage by 22% on hold. Halo repairs nearby allies for 1.6 hull per second within 4.5 m. Watch for six-legged Briars and floating Blooms that regenerate 0.8 hull per second.
 
-Zoom with the wheel and drag with the middle button to pan. F orders selected units to the current relay, which shifts every 14 seconds. Units hold on arrival. Use Space to resume pursuit. A red circle marks a Thorn barrage. Leave before it lands or use Barrier.
+Zoom with the wheel and drag with the middle button to pan. F orders selected units to the current relay, which shifts every 14 seconds. Units hold on arrival. Use Space to resume pursuit. A red circle marks an enemy barrage. Leave before it lands or use Barrier.
 
 | Key | Charge | Effect |
 | --- | --- | --- |
@@ -106,6 +119,7 @@ From game/ run these commands with Godot on PATH.
     godot --headless -s tests/war.gd
     godot --headless -s tests/agency.gd
     godot --headless -s tests/command.gd
+    godot --headless -s tests/court.gd
     godot --headless -s tests/rift.gd
     godot --headless -s tests/expedition.gd
     godot --headless -s tests/destruction.gd
@@ -115,6 +129,6 @@ From game/ run these commands with Godot on PATH.
 
 Linux Godot 4.7.2 with headless tests and software OpenGL screenshots. Each of the last two commands requires a display and writes screenshots under user://. Check output for script errors. The scene test drives methods directly and uses user://qa-wings.cfg. Windows 4.8 import, physical input, sound quality and 1080p performance need testing.
 
-Dominion adds its own layout. The campaign uses four obstacle layouts on one terrain set, two playable houses and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. The campaign follows a fixed sequence. Thorn armies outperformed Foundry armies in scripted tests. No separate commander system yet. The art remains stylized. Shadows are the only quality toggle.
+Dominion adds its own layout. The campaign uses four obstacle layouts on one terrain set, three playable houses and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. The campaign follows a fixed sequence. Thorn armies outperformed Foundry armies in scripted tests. No separate commander system yet. The art remains stylized. Shadows are the only quality toggle.
 
 Equipment and stats live in scripts/forge.gd, simulation in arena.gd, procedural geometry in art.gd and rig.gd and scene control in front.gd. See CREDITS.md for the included third-party assets.

@@ -143,7 +143,7 @@ func field(parent,rocks=preload("arena.gd").ROCKS):
 	return towers
 
 func model(parent,row):
-	var rig=preload("rig.gd").new()
+	var rig=preload("court.gd").new() if row[0]>=5 else preload("rig.gd").new()
 	parent.add_child(rig)
 	rig.assemble(self,row)
 	return rig

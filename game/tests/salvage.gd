@@ -8,7 +8,7 @@ func _init():
 
 func run():
 	assert(F.valid(F.BROOD))
-	for frame in 5:
+	for frame in 7:
 		for gun in 3:
 			for armor in 2:
 				for core in 2:
@@ -69,6 +69,6 @@ func run():
 	for i in 125:
 		sim.tick(1.0/60)
 	assert(sim.collected==3 and sim.winner==0)
-	print("420 loadouts, salvage, persistence and extraction passed")
+	print("588 loadouts, salvage, persistence and extraction passed")
 	await create_timer(0.5).timeout
 	quit()

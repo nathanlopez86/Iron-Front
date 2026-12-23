@@ -125,7 +125,7 @@ func burst(origin,axis,tint,count,speed,width):
 
 func hit(u,direction,heavy):
 	var pos=u.node.position
-	if F.organic(u.row) and gore:
+	if F.living(u.row) and gore:
 		burst(pos+Vector3.UP*0.95,direction,red,24 if heavy else 10,5.4,0.073 if heavy else 0.046)
 		mark(pos+direction*rng.randf_range(0.4,1.55),rng.randf_range(1.8,3.2) if heavy else 1.36,true,direction)
 		if heavy:
@@ -141,7 +141,7 @@ func wounded(u,travel):
 	if age<next_leak.get(u.node,0.0):
 		return
 	var pos=u.node.position
-	if F.organic(u.row):
+	if F.living(u.row):
 		if not gore or travel.length_squared()<0.000001:
 			return
 		mark(pos,0.94,true,-travel.normalized())
@@ -151,7 +151,7 @@ func wounded(u,travel):
 	next_leak[u.node]=age+rng.randf_range(0.43,0.72)
 
 func remains(u,pos):
-	var bloody=F.organic(u.row) and gore
+	var bloody=F.living(u.row) and gore
 	var group=Node3D.new()
 	add_child(group)
 	bodies.append(group)
@@ -174,7 +174,7 @@ func remains(u,pos):
 	for part in core.find_children("*","MeshInstance3D",true,false):
 		part.material_override=matte(Color("4b1517") if bloody else Color("343032"))
 	throw_piece(core,Vector3(rng.randf_range(-1,1),2.3,rng.randf_range(-1,1)),0.32)
-	if bloody or not F.organic(u.row):
+	if bloody or not F.living(u.row):
 		for leg in u.body.legs.slice(0,2):
 			var limb=leg[2].duplicate()
 			group.add_child(limb)

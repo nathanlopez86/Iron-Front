@@ -5,8 +5,8 @@ const F=preload("../scripts/forge.gd")
 const Career=preload("../scripts/career.gd")
 
 func _init():
-	for house in 2:
-		var rows=F.DEFAULT if house==0 else F.BROOD
+	for house in 3:
+		var rows=[F.DEFAULT,F.BROOD,F.COURT][house]
 		var r=Rift.new()
 		var war=Career.new()
 		for stage in 3:

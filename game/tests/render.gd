@@ -20,6 +20,11 @@ func run():
 		g.forge()
 		await capture("thorn"+str(i))
 	g.switch_house()
+	for i in [0,1,2,3]:
+		g.slot=i
+		g.forge()
+		await capture("aurum"+str(i))
+	g.switch_house()
 	g.map_page()
 	await capture("map")
 	g.workshop()

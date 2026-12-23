@@ -5,12 +5,12 @@ func _init():
 
 func validate():
 	var art=preload("../scripts/art.gd").new()
-	for chassis in 5:
+	for chassis in 7:
 		for arm in 3:
 			for shell in 2:
 				for reactor in 2:
 					var rig=art.model(root,[chassis,arm,shell,reactor])
-					assert(rig.legs.size()==[2,4,6,0,0][chassis])
+					assert(rig.legs.size()==[2,4,6,0,0,2,2][chassis])
 					var origin=rig.hull.position
 					for i in 60:
 						rig.animate(1.0/60,0.06)
@@ -23,5 +23,5 @@ func validate():
 					rig.animate(2,0)
 					assert(is_zero_approx(rig.hull.position.z))
 					rig.free()
-	print("60 configurations completed")
+	print("84 configurations completed")
 	quit()

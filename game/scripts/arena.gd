@@ -127,7 +127,7 @@ func tactics(dt):
 			u.hp=minf(u.max_hp,u.hp+dt*0.8)
 
 
-func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-1,cycle=0,dominion=false):
+func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-1,cycle=0,dominion=false,court_enemy=false):
 	conquest=dominion
 	if conquest:
 		command.init_sites()
@@ -153,8 +153,12 @@ func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-
 	var foes = [[3,2,1,0],[2,2,0,1],[2,0,0,0],[3,1,0,0],[2,2,0,0]]
 	if wave>0:
 		foes[4]=[2,wave%3,1,0]
+	if Forge.house(rows[0])==2 and wave%2==1:
+		foes=Forge.DEFAULT
 	if Forge.organic(rows[0]):
 		foes=Forge.DEFAULT
+	if court_enemy:
+		foes=Forge.COURT
 	for team in 2:
 		var army = [rows,foes][team]
 		for i in army.size():
@@ -231,6 +235,8 @@ func tick(dt):
 				u.cover=true
 		if u.stun>0:
 			continue
+		if u.team and u.row[0]>=5 and u.reuse<=0:
+			command.signature(self,u,true)
 		var target=u.focus
 		var hunter=command.hunt(self,u)
 		if hunter!=null:
@@ -285,6 +291,17 @@ func tick(dt):
 				damage*=0.19 if u.team else 0.25
 				if not u.team:
 					damage*=command.amplify(u,target)
+				if u.row[0]>=5:
+					match u.row[1]:
+						0:
+							if target.exposed>0:
+								target.exposed=minf(6,target.exposed+0.4)
+						1:
+							if target.exposed>0:
+								damage*=1.4
+						2:
+							if target.hp<target.max_hp*0.35:
+								damage*=1.6
 				if u.mod==3 and target.hp<target.max_hp*0.45:
 					damage*=1.45
 				if u.mod==4:
@@ -305,9 +322,7 @@ func tick(dt):
 				u.dealt+=minf(damage,target.hp)
 				target.hp-=damage
 				if target.hp<=0:
-					u.kills+=1
-					if not u.team:
-						command.earn(16)
+					direct_kill(u)
 				if Forge.organic(u.row):
 					if u.row[1]==0:
 						target.venom=2.5
@@ -444,3 +459,17 @@ func reinforce(dt):
 		u.return_time=-1
 		if not u.team:
 			command.announce("Reinforcements have arrived")
+
+func direct_kill(u):
+	u.kills+=1
+	if not u.team:
+		command.earn(16)
+	if u.row[0]==5:
+		u.boost=maxf(u.boost,3)
+	elif u.row[0]==6:
+		for ally in troops:
+			if ally.team==u.team and ally.hp>0 and ally.pos.distance_to(u.pos)<=6:
+				if not u.team:
+					command.healing+=roundi(minf(20,ally.max_hp-ally.hp))
+				ally.hp=minf(ally.max_hp,ally.hp+20)
+				command.effects.append([ally.pos,4])
