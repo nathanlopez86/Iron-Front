@@ -1,7 +1,28 @@
-# Iron Front • Dominion
+# Iron Front • The Rift
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
+
+## The Rift
+
+Choose **Rift** at the bottom right of the Forge and plan your deployment. This optional expedition reuses three campaign battlefields. Campaign progress stays separate. Your regular XP, cache alloy, victory pay and medals carry back to the same career.
+
+1. **Ash landing** — Secure three caches under artillery. Try sending one veteran to each nearby cache and the rest to the center. Keep moving when the red circles appear.
+2. **The crossing** — Hold the moving relay for 30 seconds or wipe out the hunters. Press F to direct your selection to the current relay.
+3. **The heart engine** — Destroy the healer and isolate the Warden. At half hull it marks every surviving ally for bombardment. Move immediately or use a barrier.
+
+After each win, use the Rift button to bank the bonus or choose a kit for the next fight. Extract after one win for 3 alloy and 1 core or after two for 7 alloy and 3 cores. Three wins automatically bank 13 alloy and 6 cores and permanently unlock **Riftbreaker** in War Map → Medals. These are alternative totals. Each stage has three medals.
+
+Survivors regain 25 percentage points of hull between battles with a minimum of 40%. Damage follows each veteran across refits. Replacements enter at 60%. Field hospital adds 35 percentage points. Siege rounds trade 12% speed for 28% more weapon damage. Phase drive adds 35% speed and 2 range. The selected kit lasts one battle.
+
+The checkpoint saves between battles. Return to the Forge, upgrade, play other modes or close the game. Starting combat consumes that checkpoint. Defeat, a draw, retreat, a crash or quitting during combat costs the bonus haul. There is no mid-battle save.
+
+## Tactical controls
+
+- Hover over enemies to inspect weapon range, hull, armor, effects and a counter tip.
+- Right click terrain to move and hold. Ctrl + right click to attack-move. Units stop to fire in range and resume when clear.
+- Shift + right click terrain appends up to 12 more destinations. They inherit the first move’s behavior. Issue orders while paused with P. H, Space, focus fire or a fresh move cancels the route.
+- The minimap shows cover, hazards, objectives, troops, camera bounds and selected routes. Gold routes use attack-move. Lines connect orders, while units path around cover. Left click to zoom and center. Right click to issue moves. Click Strike then left click the map to aim. M hides or restores it.
 
 ## Destruction and graphic content
 
@@ -85,6 +106,8 @@ From game/ run these commands with Godot on PATH.
     godot --headless -s tests/war.gd
     godot --headless -s tests/agency.gd
     godot --headless -s tests/command.gd
+    godot --headless -s tests/rift.gd
+    godot --headless -s tests/expedition.gd
     godot --headless -s tests/destruction.gd
     godot --headless -s tests/field.gd
     godot -s tests/field.gd -- --shots

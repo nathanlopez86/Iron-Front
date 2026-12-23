@@ -255,11 +255,12 @@ func tick(dt):
 			continue
 		u.cooldown=max(0,u.cooldown-dt*(1.85 if u.boost>0 else 1.0))
 		var dist=u.pos.distance_to(target.pos)
-		if u.goal!=null:
+		if u.goal!=null and not (u.engage and dist<=u.arm.reach):
 			walk(u,u.goal,dt)
 			if u.pos.distance_to(u.goal)<0.1:
 				u.pos=u.goal
-				u.goal=null
+				u.goal=null if u.waypoints.is_empty() else u.waypoints.pop_front()
+				u.dest=null
 		elif conquest and hunter==null and u.sector>=0 and u.focus==null and not u.hold and dist>3.0 and u.pos.distance_to(command.sites[u.sector].pos)>2.1:
 			walk(u,command.sites[u.sector].pos,dt)
 		elif u.stance==3 and not u.hold and u.focus==null and advance_objective(u,dt):
@@ -427,6 +428,7 @@ func reinforce(dt):
 			continue
 		u.hp=float(u.max_hp)
 		u.pos=u.spawn
+		u.waypoints.clear()
 		u.goal=null
 		u.focus=null
 		u.hold=false

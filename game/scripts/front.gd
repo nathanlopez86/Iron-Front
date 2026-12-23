@@ -1,5 +1,14 @@
 extends Node3D
 const Career=preload("career.gd")
+const Rift=preload("expedition.gd")
+var rift=Rift.new()
+var radar
+var intel
+var intel_text
+var enemy_range
+var home_mode=[]
+var boss_info
+var boss_meter
 var war=Career.new()
 var mission=0
 var page="forge"
@@ -131,6 +140,7 @@ func _ready():
 		rows=previous.duplicate(true)
 	ore=config.get_value("career","ore",2)
 	ranks=config.get_value("career","ranks",{})
+	rift.read(config)
 	wave=config.get_value("career","wins",0)
 	forge()
 
@@ -167,6 +177,12 @@ func button(x,y,w,title,action,active=false):
 	return b
 
 func forge(note=""):
+	if rift.active:
+		if not staging:
+			rift.settle([],false)
+			note="Retreated   /   Rift haul lost"
+		rift.active=false
+	restore_mode()
 	page="forge"
 	shake=0.0
 	cam.h_offset=0
@@ -248,7 +264,7 @@ func forge(note=""):
 	button(1072,593,320,"WAR MAP    /    Try Dominion",map_page,true)
 	label_at(1072,651,"Win    Alloy +%d    Cores +%d    XP +30"%payout(),16,Art.GOLD)
 	button(1072,691,320,"DEPLOY WING    →" if total<=600 else "OVER BUDGET",prepare,true).disabled=total>600
-	label_at(1072,750,"Hover parts to compare  •  RMB goes back",15,Art.ICE)
+	button(1072,748,320,"RIFT    /    "+("Resume or extract" if rift.depth else "Three battles"),rift_page,rift.depth>0)
 
 func cycle(i,direction=1):
 	if i==0:
@@ -301,6 +317,7 @@ func prepare():
 func deploy(planning=false):
 	if not F.valid(rows):
 		return
+	markers.clear()
 	clear(ui)
 	clear(world)
 	preview=null
@@ -322,6 +339,13 @@ func deploy(planning=false):
 	for i in rows.size():
 		war.apply_to(sim.troops[i],pilot(i))
 	war.apply_charter(sim)
+	if war.charter==4 and rift.clears>0:
+		sim.energy-=20
+		for unit in sim.troops:
+			if not unit.team:
+				unit.arm.pierce+=3
+	if rift.active:
+		rift.outfit(sim)
 	for d in sim.deposits:
 		var node=Node3D.new()
 		world.add_child(node)
@@ -390,7 +414,26 @@ func deploy(planning=false):
 	status=label_at(32,13,"",21,Art.ICE)
 	warning=label_at(33,55,"",17,Art.GOLD)
 	reward=label_at(948,56,"",16,Art.BONE)
-	button(1260,6,153,"Forge   [Esc]",forge)
+	button(1260,6,153,"Leave   [Esc]" if rift.active else "Forge   [Esc]",leave_field)
+	if rift.active and rift.depth==2:
+		shade(492,100,456,49)
+		boss_info=label_at(505,104,"",16,Art.GOLD)
+		boss_meter=shade(505,135,430,5)
+		boss_meter.color=Art.FIRE
+	radar=preload("radar.gd").new()
+	radar.game=self
+	ui.add_child(radar)
+	intel=shade(0,0,357,113)
+	intel.hide()
+	intel_text=Label.new()
+	intel_text.position=Vector2(12,8)
+	intel_text.add_theme_font_size_override("font_size",15)
+	intel_text.add_theme_color_override("font_color",Art.BONE)
+	intel_text.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	intel.add_child(intel_text)
+	enemy_range=art.part(world,Vector3.ZERO,Vector3.ONE,Art.FIRE,3)
+	enemy_range.mesh.inner_radius=0.994
+	enemy_range.hide()
 	select_box=ColorRect.new()
 	select_box.color=Color(0.32,0.86,0.89,0.25)
 	select_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -422,6 +465,12 @@ func select_all():
 	selected=sim.troops.filter(func(u): return u.team==0 and u.hp>0)
 
 func refresh():
+	radar.queue_redraw()
+	if rift.active and rift.depth==2:
+		var boss=sim.troops[rows.size()]
+		var ratio=maxf(0,boss.hp/boss.max_hp)
+		boss_info.text="WARDEN     %d%%     /     "%ceili(100*ratio)+("Destroyed" if ratio==0 else ("Enraged" if rift.enraged else "Mass strike at 50%"))
+		boss_meter.size.x=430*ratio
 	for u in sim.troops:
 		u.ring.visible=u in selected
 		u.aura.visible=u.guard>0 or u.boost>0
@@ -449,26 +498,44 @@ func refresh():
 
 	refresh_command()
 
-func order(p,enemy):
+func order(p,enemy,append=false,engage=false):
 	if staging:
 		position_group(p)
 		return
 	for i in selected.size():
 		var u=selected[i]
-		u.focus=enemy
-		u.hold=false
-		u.goal=null
-		if enemy==null:
+		if enemy!=null:
+			u.focus=enemy
+			u.hold=false
+			u.goal=null
+			u.waypoints.clear()
+		else:
 			var offsets=[Vector2.ZERO,Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1)]
 			var dest=sim.free_cell(p+offsets[i]*spread)
 			if dest==null:
 				dest=sim.free_cell(p)
 			if dest!=null:
-				u.goal=Vector2(dest)
-				u.hold=true
+				if append and u.goal!=null:
+					if u.waypoints.size()<12:
+						u.waypoints.append(Vector2(dest))
+					else:
+						sim.command.announce("Route full   /   12 queued moves")
+				else:
+					u.waypoints.clear()
+					u.dest=null
+					u.goal=Vector2(dest)
+					u.engage=engage
+					u.focus=null
+					u.hold=true
+			else:
+				sim.command.announce("Blocked by cover")
+	if engage and enemy==null and not append:
+		sim.command.announce("Attack move   /   Halt to fire, then resume")
 	show_order(p,enemy)
 
 func _unhandled_input(e):
+	if page=="withdraw":
+		return
 	if page not in ["forge","battle"]:
 		if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:
 			forge()
@@ -507,8 +574,9 @@ func _unhandled_input(e):
 			KEY_T: rescue()
 			KEY_G: commit_reserve(false)
 			KEY_B: commit_reserve(true)
+			KEY_M: radar.visible=not radar.visible
 			KEY_ESCAPE:
-				forge()
+				leave_field()
 				return
 			KEY_P: pause()
 			KEY_TAB: toggle_pace()
@@ -522,6 +590,7 @@ func _unhandled_input(e):
 			KEY_H,KEY_SPACE:
 				for u in selected:
 					u.goal=null
+					u.waypoints.clear()
 					u.focus=null
 					u.hold=e.keycode==KEY_H
 		refresh()
@@ -553,7 +622,7 @@ func _unhandled_input(e):
 				selected.append(under)
 		elif e.button_index==2:
 			var p=Plane(Vector3.UP,0).intersects_ray(cam.project_ray_origin(e.position),cam.project_ray_normal(e.position))
-			order(Vector2(p.x,p.z),under)
+			order(Vector2(p.x,p.z),under,e.shift_pressed,e.ctrl_pressed)
 		refresh()
 
 func _physics_process(dt):
@@ -561,6 +630,8 @@ func _physics_process(dt):
 		return
 	dt*=pace
 	sim.tick(dt)
+	if rift.active and sim.winner<0:
+		rift.phase(sim)
 	aftermath.step(dt)
 	shake=move_toward(shake,0.0,dt*0.84)
 	cam.h_offset=sin(sim.elapsed*79)*shake
@@ -675,11 +746,13 @@ func footfall(pos,weight):
 	t.parallel().tween_property(dust,"transparency",1.0,0.23)
 	t.tween_callback(dust.queue_free)
 
-func ability(id):
+func ability(id,map_pos=null):
 	if staging:
 		return
 	var mouse=get_viewport().get_mouse_position()
 	var p=Plane(Vector3.UP,0).intersects_ray(cam.project_ray_origin(mouse),cam.project_ray_normal(mouse))
+	if map_pos!=null:
+		p=point(map_pos)
 	if sim.cast(id,Vector2(clampf(p.x,-17,17),clampf(p.z,-10,10)),selected):
 		cue(SHIELD)
 	else:
@@ -700,7 +773,56 @@ func impact(pos,tint,size):
 		tween.parallel().tween_property(chip,"scale",Vector3.ONE*0.001,0.27)
 		tween.tween_callback(chip.queue_free)
 
+func inspect_enemy(mouse):
+	intel.hide()
+	enemy_range.hide()
+	if targeting or anchor!=null or mouse.y<94 or mouse.y>657 or (radar.visible and radar.get_rect().has_point(mouse)):
+		return
+	var target=null
+	var radius=39.0
+	for enemy in sim.troops:
+		if enemy.team and enemy.hp>0:
+			var distance=cam.unproject_position(point(enemy.pos)+Vector3.UP).distance_to(mouse)
+			if distance<radius:
+				radius=distance
+				target=enemy
+	if target==null:
+		return
+	var nameplate=F.FRAMES[target.row[0]].name
+	var advice="Split your wing to set up crossfire."
+	if target.arm.reach<4:
+		advice="Keep moving and fire from range."
+	elif target.arm.pierce>=6:
+		advice="Use cover against piercing shots."
+	elif target.block>=3:
+		advice="Bring piercing weapons or use Strike."
+	if target.relic==4:
+		nameplate+="   /   HEALER"
+		advice="Restores nearby allies. Focus fire here."
+	if target.get("warden",false):
+		nameplate+="   /   WARDEN"
+		advice="Stay spread out against artillery."
+		if sim.troops.any(func(v):return v.team and v.hp>0 and v.relic==4):
+			advice="Kill the healer or draw the Warden away."
+	var effects=[]
+	if target.cover: effects.append("Cover")
+	if target.guard>0: effects.append("Barrier")
+	if target.stun>0: effects.append("Stun")
+	if target.exposed>0: effects.append("Exposed")
+	if target.venom>0: effects.append("Venom")
+	intel_text.text="%s    •    %d / %d HP
+%s    •    %.1f m    •    %d armor
+%s
+%s"%[nameplate,ceili(target.hp),target.max_hp,target.arm.name,target.arm.reach,target.block,advice,"   /   ".join(effects)]
+	intel.position=Vector2(mouse.x+24 if mouse.x<1030 else mouse.x-381,clampf(mouse.y-54,153,537))
+	intel.show()
+	enemy_range.position=point(target.pos)+Vector3.UP*0.1
+	enemy_range.scale=Vector3.ONE*target.arm.reach
+	enemy_range.show()
+
 func _process(dt):
+	if page=="battle":
+		inspect_enemy(get_viewport().get_mouse_position())
 	if sim!=null and sim.winner>=0 and is_instance_valid(aftermath):
 		aftermath.step(dt)
 
@@ -728,6 +850,9 @@ func switch_house():
 	forge()
 
 func persist():
+	rift.write(config)
+	if rift.active and not staging:
+		config.set_value("rift","depth",0)
 	war.write_data(config)
 	if F.valid(rows):
 		config.set_value("war","wing",rows.duplicate(true))
@@ -754,6 +879,7 @@ func shade(x,y,w,h):
 	panel.color=Color(0.027,0.032,0.04,0.94)
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	ui.add_child(panel)
+	return panel
 
 func cue(clip):
 	effect.stream=clip
@@ -793,9 +919,13 @@ func toggle_light():
 	forge()
 
 func mission_name():
+	if rift.active:
+		return Rift.TITLES[rift.depth]
 	return Career.MISSIONS[mission][0] if mission>=0 else ["Salvage","Relay","Elimination","Dominion"][mode]
 
 func payout():
+	if rift.active:
+		return [2,1]
 	return [Career.MISSIONS[mission][3],Career.MISSIONS[mission][4]] if mission>=0 else [2,1]
 
 func insignia(body,u):
@@ -906,17 +1036,17 @@ func map_page():
 	for i in 4:
 		button(1035,477+i*51,345,["Salvage","Relay","Elimination","Dominion   /   Three sectors"][i],free_battle.bind(i),mission<0 and mode==i)
 	label_at(55,696,"Win the front mission to advance. Clear the Black Gate to start a harder campaign.",18)
-	label_at(55,736,"COMMAND MEDALS    %d / 30    •    Earn medals to unlock new starting orders."%war.honors(),16,Art.ICE)
+	label_at(55,736,"COMMAND MEDALS    %d / 39    •    Earn medals to unlock new starting orders."%war.honors(),16,Art.ICE)
 	button(1035,699,345,"Medals    /    "+Career.CHARTERS[war.charter][0],honors_page,true)
 
 func honors_page():
-	overlay("HONORS    /    %d OF 30"%war.honors(),"honors")
+	overlay("HONORS    /    %d OF 39"%war.honors(),"honors")
 	label_at(52,113,"Win with each objective for one medal. Repeat wins still pay the extra core.",18,Art.GOLD)
 	for j in 3:
 		label_at(329+151*j,173,Cmd.BIDS[j],15,Art.ICE)
-	for i in 10:
-		var title=Career.MISSIONS[i][0] if i<6 else ["Salvage","Relay","Elimination","Dominion"][i-6]
-		var y=213+i*48
+	for i in 13:
+		var title=Career.MISSIONS[i][0] if i<6 else (["Salvage","Relay","Elimination","Dominion"]+Rift.TITLES)[i-6]
+		var y=213+i*37
 		label_at(52,y,title,18)
 		for j in 3:
 			var earned=war.medals.get(title,0)&(1<<j)
@@ -924,15 +1054,20 @@ func honors_page():
 	label_at(814,173,"STARTING ORDERS    /    Choose one",19,Art.ICE)
 	for i in Career.CHARTERS.size():
 		var c=Career.CHARTERS[i]
-		var y=220+108*i
-		button(814,y,557,c[0]+("   /   %d medals"%c[1] if c[1]>0 else ""),set_charter.bind(i),war.charter==i).disabled=war.honors()<c[1]
+		var y=212+103*i
+		var requirement=""
+		if i==4:
+			requirement="   /   Clear the Rift" if not rift.clears else "   /   Unlocked"
+		elif c[1]>0:
+			requirement="   /   %d medal"%c[1]+("s" if c[1]>1 else "")
+		button(814,y,557,c[0]+requirement,set_charter.bind(i),war.charter==i).disabled=war.honors()<c[1] or (i==4 and not rift.clears)
 		var caption=label_at(814,y+50,c[2],15)
 		caption.size.x=550
 		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	button(52,713,276,"Back to war map",map_page,true)
 
 func set_charter(index):
-	if war.honors()>=Career.CHARTERS[index][1]:
+	if war.honors()>=Career.CHARTERS[index][1] and (index!=4 or rift.clears>0):
 		war.charter=index
 		persist()
 	honors_page()
@@ -960,7 +1095,8 @@ func finish_sortie():
 	if page!="battle" or sim.winner<0:
 		return
 	var win=sim.winner==0
-	var result=war.resolve(sim.troops,win,mission,paid)
+	var expedition=rift.active
+	var result=war.resolve(sim.troops,win,-1 if expedition else mission,paid)
 	if win:
 		wave+=1
 		config.set_value("career","wins",wave)
@@ -972,10 +1108,16 @@ func finish_sortie():
 		war.medals[key]=war.medals.get(key,0)|(1<<bid)
 	if win:
 		war.records[key]=minf(war.records.get(key,INF),sim.elapsed)
+	if expedition:
+		var extra=rift.settle(sim.troops,win)
+		result.alloy+=extra[0]
+		result.cores+=extra[1]
+		war.shards+=extra[1]
+		restore_mode()
 	ore+=result.alloy
 	report=result
 	persist()
-	overlay(["VICTORY","DEFEAT","DRAW"][sim.winner]+"    /    "+mission_name().to_upper(),"report")
+	overlay(["VICTORY","DEFEAT","DRAW"][sim.winner]+"    /    "+key.to_upper(),"report")
 	label_at(55,111,"ALLOY   +%d      /      CORES   +%d      /      CACHES BANKED   %d"%[result.alloy+paid,result.cores,paid],24,Art.GOLD)
 	label_at(1020,158,"COMMAND REPORT",20,Art.ICE)
 	var recap=sim.command
@@ -1001,7 +1143,14 @@ func finish_sortie():
 		label_at(290,y,str(rec[3]),21)
 		label_at(509,y,"+%d XP"%rec[1],21)
 		label_at(755,y,"Lv. %d   %s"%[war.level(rec[0]),"  +1 SKILL POINT" if rec[2] else ""],19,Art.GOLD if rec[2] else Art.BONE)
-	if result.advance:
+	if expedition:
+		var summary="Rift lost. Regular rewards and XP secured."
+		if win:
+			summary="+13 alloy and 6 cores included   •   Riftbreaker available in Honors"
+			if rift.depth:
+				summary="At risk   /   %d alloy and %d cores   •   Open Rift to extract or continue"%Rift.LOOT[rift.depth]
+		label_at(55,653,summary,19,Art.GOLD)
+	elif result.advance:
 		mission=war.stage%6
 		mode=Career.MISSIONS[mission][1]
 		relay=mode==1
@@ -1011,7 +1160,10 @@ func finish_sortie():
 	button(55,710,300,"Spend XP and cores",workshop,true)
 	button(376,710,300,"Review war map",map_page)
 	button(697,710,300,"Upgrade chassis",forge)
-	button(1020,710,350,"Next operation" if result.advance else "Redeploy",prepare,true)
+	if expedition:
+		button(1020,710,350,"RIFT    /    Continue or extract" if rift.depth else "New expedition",rift_page,true)
+	else:
+		button(1020,710,350,"Next operation" if result.advance else "Redeploy",prepare,true)
 	button(1020,648,350,"Honors    /    Medals  %d"%war.honors(),honors_page)
 
 func toggle_gore():
@@ -1104,6 +1256,8 @@ func start_combat():
 	if not staging:
 		return
 	staging=false
+	if rift.active:
+		persist()
 	stage_objects.queue_free()
 	for item in field_marks:
 		item.hide()
@@ -1199,8 +1353,10 @@ func refresh_command():
 	range_ring.visible=false
 	if staging:
 		status.text="DEPLOYMENT    /    "+mission_name().to_upper()+"    /    "+Career.GOALS[mode]
-		warning.text="Select cards or drag a box. Right click inside the blue zone to reposition. Press Enter to engage."
+		warning.text="Hover enemies for range and counters. Right click in the blue zone to reposition. Enter to engage."
 		reward.text="Victory    +%d alloy    +%d cores"%payout()
+		if rift.active:
+			reward.text="RIFT   /   Starting puts the bonus haul at risk"
 		var earned=(war.medals.get(mission_name(),0)&(1<<bid))!=0
 		info.text="BONUS   +1 CORE    /    "+Cmd.TERMS[bid]+("    •    Medal already earned" if earned else "    •    New medal available")
 		if c.ttl>0:
@@ -1228,7 +1384,7 @@ func refresh_command():
 		reward.text=c.focus_warning+"   %.1fs"%c.threat_time
 	if c.ttl>0 and not targeting and not save_error and not warning.text.begins_with("INCOMING"):
 		warning.text=c.message
-	skill_hint.text="1–8   Select     •     RMB   Move / focus     •     H   Hold     •     Space   Advance     •     Ctrl + Z, C or V   Save group     •     Z, C or V   Recall"
+	skill_hint.text="1–8   Select     •     RMB   Move / focus    •    Ctrl + RMB   Attack move    •    Shift + RMB   Queue    •    M   Map    •    H   Hold    •    Space   Advance    •    Ctrl + Z/C/V   Group"
 	skill_button.disabled=selected.size()!=1
 	skill_button.text="X    Select one veteran"
 	recovery_button.disabled=c.contingency
@@ -1262,3 +1418,96 @@ func toggle_pace():
 		return
 	pace=0.5 if pace==1.0 else 1.0
 	pace_button.text="½×" if pace<1 else "1×"
+
+func restore_mode():
+	if not home_mode.is_empty():
+		mission=home_mode[0]
+		mode=home_mode[1]
+		relay=home_mode[2]
+		home_mode=[]
+
+func leave_field():
+	if page=="withdraw":
+		return
+	if not rift.active or staging:
+		forge()
+		return
+	var previous=paused
+	paused=true
+	page="withdraw"
+	var dialog=ConfirmationDialog.new()
+	dialog.title="Abandon the Rift?"
+	dialog.dialog_text="Retreat ends this run and forfeits the bonus haul.\nPreviously banked resources and XP stay safe."
+	dialog.ok_button_text="Abandon run"
+	dialog.cancel_button_text="Keep fighting"
+	ui.add_child(dialog)
+	dialog.confirmed.connect(forge)
+	dialog.canceled.connect(func():
+		page="battle"
+		paused=previous
+		dialog.queue_free()
+		refresh())
+	dialog.popup_centered()
+
+func rift_page():
+	if page=="report":
+		forge()
+	overlay("THE RIFT    /    EXPEDITION","rift")
+	var d=rift.depth
+	label_at(54,99,"Three linked battles    •    Keep normal rewards and XP after each fight    •    Full clears   %d"%rift.clears,19,Art.ICE)
+	for i in 3:
+		var x=54+449*i
+		var color=Art.GOLD if i==d else (Art.ICE if i<d else Art.STEEL)
+		var panel=shade(x,151,433,192)
+		panel.color=Color("19242bf5") if i==d else Color("11161bf5")
+		var edge=shade(x,151,433,3)
+		edge.color=color
+		label_at(x+17,165,"0%d    /    "%(i+1)+("SECURED" if i<d else ("UP NEXT" if i==d else "LOCKED")),15,color)
+		label_at(x+17,194,Rift.TITLES[i],25)
+		label_at(x+17,234,Rift.INTEL[i],15)
+		label_at(x+17,265,Rift.DANGER[i],15,Art.FIRE)
+		label_at(x+17,301,("Total haul    %d alloy    /    %d core"%Rift.LOOT[i+1])+("s" if i else ""),18,Art.GOLD)
+	label_at(54,366,"FIELD REPAIRS    /    +25% after a win, minimum 40%    •    Replacements arrive at 60%",18,Art.ICE)
+	for i in rows.size():
+		var x=54+i*167
+		var hp=rift.fraction(pilot(i))
+		label_at(x,408,"%s   %d%%"%[Career.NAMES[pilot(i)],roundi(hp*100)],16)
+		shade(x,439,147,6).color=Art.STEEL
+		shade(x,439,147*hp,6).color=Art.ICE if hp>=0.65 else Art.FIRE
+	if d:
+		label_at(54,477,"CHOOSE ONE FIELD KIT    /    Next battle only",18,Art.ICE)
+		for i in 3:
+			button(54+449*i,517,433,Rift.KITS[i],select_kit.bind(i),rift.kit==i)
+			label_at(54+449*i,572,Rift.EFFECTS[i],17,Art.GOLD if rift.kit==i else Art.BONE)
+	else:
+		label_at(54,488,"Win to unlock field kits. Between battles, return to the Forge to spend XP and refit your wing.",20)
+		label_at(54,532,"Extract early to bank the current haul, or clear the third battle to collect the full bonus automatically.",18,Art.GOLD)
+	label_at(54,629,"Defeat, retreat or quitting mid-fight costs the haul. Clear all three to unlock Riftbreaker in Honors.",18,Art.FIRE)
+	label_at(54,662,"Progress saves between battles. You can leave deployment safely before combat starts.",16,Art.BONE)
+	button(54,714,433,"Refit wing    /    %d of 600 points"%F.total(rows),forge)
+	button(503,714,433,("Extract    +%d alloy    +%d core"%Rift.LOOT[d])+("" if d==1 else "s"),cash_out).disabled=d==0
+	var ready=F.valid(rows) and (d==0 or rift.kit>=0)
+	button(952,714,433,"Plan deployment    →" if ready else ("Choose a kit" if F.valid(rows) else "Refit wing first"),enter_rift,true).disabled=not ready
+
+func select_kit(i):
+	rift.kit=i
+	rift_page()
+
+func enter_rift():
+	if page!="rift" or not F.valid(rows) or (rift.depth>0 and rift.kit<0):
+		return
+	home_mode=[mission,mode,relay]
+	rift.active=true
+	mission=Rift.MAPS[rift.depth]
+	mode=Rift.MODES[rift.depth]
+	relay=mode==1
+	prepare()
+
+func cash_out():
+	if page!="rift" or rift.depth==0:
+		return
+	var haul=rift.extract()
+	ore+=haul[0]
+	war.shards+=haul[1]
+	persist()
+	forge("Banked   +%d alloy   +%d cores"%haul)

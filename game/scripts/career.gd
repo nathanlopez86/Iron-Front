@@ -30,7 +30,8 @@ const CHARTERS=[
 	["Standard issue",0,"No modifiers."],
 	["Pathfinders",1,"Start with four seconds of Surge. Start with 15 less charge."],
 	["Siege train",3,"Start with 35 extra charge. First strike arrives 3s earlier from the enemy."],
-	["Iron reserve",6,"Start with 50 reserve. Signature skills take 6 seconds to come online."]]
+	["Iron reserve",6,"Start with 50 reserve. Signature skills take 6 seconds to come online."],
+	["Riftbreaker",0,"Gain 3 armor penetration on every weapon. Start with 20 less charge."]]
 var records={}
 var xp={}
 var talents={}
