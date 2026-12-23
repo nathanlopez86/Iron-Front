@@ -19,6 +19,12 @@ func run():
 		if unit.team:
 			unit.hp=0
 	game._physics_process(1.0/60)
+	assert(game.page=="battle" and game.war.stage==0)
+	game.sim.elapsed=A.CENTER_OPEN
+	for i in 3:
+		game.sim.troops[i].pos=game.sim.deposits[i].pos
+		game.sim.deposits[i].progress=1.99
+	game._physics_process(1.0/60)
 	assert(game.page=="report" and game.war.stage==1)
 	var xp=game.war.xp[0]
 	game.finish_sortie()
@@ -35,6 +41,10 @@ func run():
 	for unit in game.sim.troops:
 		if unit.team:
 			unit.hp=0
+	game._physics_process(1.0/60)
+	assert(game.page=="battle")
+	game.sim.score[0]=29.99
+	game.sim.troops[0].pos=game.sim.center
 	game._physics_process(1.0/60)
 	game.arm(0)
 	assert(game.war.shards==2 and game.war.equipped[0]==0)

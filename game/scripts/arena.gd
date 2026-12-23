@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CENTER_OPEN=18.
+const RAID_SECONDS=10.
 const Forge = preload("forge.gd")
 const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vector2i(0,7),Vector2i(0,-7)]
 var command=preload("command.gd").new()
@@ -26,6 +28,8 @@ var relay = true
 var salvage=false
 var deposits=[]
 var collected=0
+var stolen=0
+var next_raid=0.0
 var elapsed = 0.0
 var energy=60.0
 var events=[]
@@ -161,7 +165,7 @@ func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-
 	salvage=expedition
 	if salvage:
 		for p in [Vector2(-10,-7),Vector2(-9,7),Vector2.ZERO,Vector2(8,-8),Vector2(10,7)]:
-			deposits.append({pos=p,progress=0.0,done=false})
+			deposits.append({pos=p,opens=CENTER_OPEN if p==Vector2.ZERO else 0.,progress=0.0,raid=0.0,contested=false,done=false})
 	relay = objective
 	grid.region = Rect2i(-17,-10,35,21)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -234,6 +238,30 @@ func walk(u, point, dt):
 		if u.pos==next:
 			u.route.pop_front()
 
+# Detach scouts for unguarded lanes. A pinned scout can be replaced.
+func raid_orders():
+	if elapsed<next_raid:
+		return
+	next_raid=elapsed+1.
+	var available=troops.filter(func(u):return u.team and u.hp>0 and not u.hold)
+	for u in available:
+		if u.get("raider",false):
+			u.goal=null
+			u.raider=false
+	var targets=deposits.filter(func(d):return not d.done)
+	targets.sort_custom(func(a,b):return a.raid>b.raid if a.raid!=b.raid else a.pos.x>b.pos.x)
+	for d in targets.slice(0,2):
+		if available.is_empty():
+			break
+		var scout=available[0]
+		for u in available:
+			if u.pos.distance_squared_to(d.pos)<scout.pos.distance_squared_to(d.pos):
+				scout=u
+		available.erase(scout)
+		scout.raider=true
+		if scout.pos.distance_to(d.pos)>2.1:
+			scout.goal=d.pos
+
 func tick(dt):
 	shots.clear()
 	if winner>=0 or intermission:
@@ -243,6 +271,8 @@ func tick(dt):
 		reinforce(dt)
 	command.update(self,dt)
 	tactics(dt)
+	if salvage:
+		raid_orders()
 	separate(dt)
 	var alive=[0,0]
 	var inside=[0,0]
@@ -290,6 +320,14 @@ func tick(dt):
 					target=v
 					best=priority
 		if target==null:
+			# Orders still matter after the last defender falls.
+			if u.goal!=null:
+				walk(u,u.goal,dt)
+				if u.pos.distance_to(u.goal)<.1:
+					u.goal=null if u.waypoints.is_empty() else u.waypoints.pop_front()
+					u.dest=null
+			elif u.stance==3 and not u.hold:
+				advance_objective(u,dt)
 			continue
 		u.cooldown=max(0,u.cooldown-dt*(1.85 if u.boost>0 else 1.0))
 		var dist=u.pos.distance_to(target.pos)
@@ -381,7 +419,7 @@ func tick(dt):
 				if Forge.organic(u.row) and u.row[1]==2:
 					u.hp=min(u.max_hp,u.hp+damage*0.12)
 				shots.append([u,target])
-		elif not u.hold:
+		elif not u.hold and not u.get("raider",false):
 			if conquest and hunter==null and u.sector>=0 and u.focus==null:
 				continue
 			if u.stance==3 and u.focus==null and holding_objective(u):
@@ -398,22 +436,33 @@ func tick(dt):
 	for i in 2:
 		if relay and inside[i]>0 and inside[1-i]==0:
 			score[i]+=dt
-		if (not conquest and alive[1-i]==0) or score[i]>=(60 if conquest else 30):
+		if (not conquest and alive[1-i]==0 and (i==1 or (not salvage and not relay))) or score[i]>=(60 if conquest else 30):
 			winner=i
 	if salvage and alive[0]>0:
 		for d in deposits:
-			if d.done:
+			if d.done or elapsed<d.opens:
 				continue
 			var nearby=[false,false]
 			for unit in troops:
 				if unit.hp>0 and unit.pos.distance_to(d.pos)<=2.6:
 					nearby[unit.team]=true
+			d.contested=nearby==[true,true]
+			if nearby==[false,true]:
+				d.raid+=dt
+				if d.raid>=RAID_SECONDS:
+					d.done=true
+					stolen+=1
+					command.announce("Enemy extracted a cache   /   %d of 3"%stolen)
+			elif not d.contested:
+				d.raid=maxf(0,d.raid-dt*2.)
 			if nearby==[true,false]:
 				d.progress+=dt
 				if d.progress>=2:
 					d.done=true
 					collected+=1
 					command.earn(24)
+		if stolen>=3:
+			winner=1
 		if collected>=3:
 			winner=0
 	if endless:
@@ -434,7 +483,9 @@ func tick(dt):
 	if not conquest and alive==[0,0]:
 		winner=2
 	if winner<0 and elapsed>=180:
-		if score[0]==score[1]:
+		if salvage:
+			winner=1
+		elif score[0]==score[1]:
 			winner=2
 		else:
 			winner=0 if score[0]>score[1] else 1

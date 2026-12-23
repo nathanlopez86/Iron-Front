@@ -66,6 +66,8 @@ func run():
 	for i in 3:
 		sim.troops[i].pos=sim.deposits[i].pos
 		sim.troops[i].hold=true
+	sim.elapsed=A.CENTER_OPEN
+	sim.next_barrage=100.
 	for i in 125:
 		sim.tick(1.0/60)
 	assert(sim.collected==3 and sim.winner==0)

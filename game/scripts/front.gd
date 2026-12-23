@@ -396,7 +396,15 @@ func deploy(planning=false):
 			art.part(node,Vector3(x,.42,0),Vector3(.15,.85,1.1),Color("9f672e"),4)
 		art.part(node,Vector3.UP*.81,Vector3(.55,.06,.13),Art.GOLD)
 		var bar=art.part(node,Vector3.UP*1.3,Vector3(0.01,0.16,0.14),Art.ICE)
-		veins.append([node,bar])
+		var timer=Label3D.new()
+		node.add_child(timer)
+		timer.position=Vector3.UP*2.
+		timer.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		timer.no_depth_test=true
+		timer.font_size=40
+		timer.pixel_size=.017
+		timer.outline_size=10
+		veins.append([node,bar,node.get_child(0),timer])
 	cam.size=27
 	cam.position=Vector3(0,32,22)
 	cam.look_at(Vector3.ZERO)
@@ -536,10 +544,24 @@ func refresh():
 		beacon.position=point(sim.center)+Vector3.UP*0.05
 		warning.text="RELAY    /    F TO CAPTURE    •    MOVES IN   %02d s"%ceil(sim.next_shift-sim.elapsed)
 	if sim.salvage:
-		warning.text="SECURE GOLD CACHES    /    HOLD UNCONTESTED FOR 2s"
+		warning.text="FIRST TO 3    /    Split up • Right click caches • Hold 2s • Contest red circles"
 		for i in veins.size():
 			veins[i][0].visible=not sim.deposits[i].done
-			veins[i][1].scale.x=maxf(0.01,sim.deposits[i].progress)
+			var d=sim.deposits[i]
+			var timer=veins[i][3]
+			timer.text=""
+			if sim.elapsed<d.opens:
+				timer.text="LOCKED  %ds"%ceili(d.opens-sim.elapsed)
+			elif d.contested:
+				timer.text="CONTESTED"
+			elif d.raid>0:
+				timer.text="RAID  %ds"%ceili(A.RAID_SECONDS-d.raid)
+			var color=Art.FIRE if d.raid>0 else Art.GOLD
+			veins[i][2].material_override=art.materials[color]
+			veins[i][1].material_override=art.materials[Art.FIRE if d.raid>0 else Art.ICE]
+			veins[i][1].scale.x=maxf(.01,2.*d.raid/A.RAID_SECONDS if d.raid>0 else d.progress)
+			if d.raid>0 and not d.done and not warning.text.begins_with("ENEMY"):
+				warning.text="CACHE CONTESTED    /    Clear the circle" if d.contested else "ENEMY EXTRACTION   %.1fs    /    Contest red circles"%maxf(0,A.RAID_SECONDS-d.raid)
 	for h in sim.hazards:
 		if h.team:
 			warning.text="INCOMING    /    LEAVE THE RED ZONE    %.1f"%h.time
@@ -1430,6 +1452,9 @@ func start_combat():
 	if not staging:
 		return
 	staging=false
+	if sim.salvage or sim.relay or sim.conquest:
+		for u in allies:
+			u.hold=u.stance!=3
 	if march.active>=0:
 		march.requisition(sim)
 		persist()
@@ -1550,6 +1575,8 @@ func refresh_command():
 			info.text="BONUS    +1 CORE AND +1 SEAL    /    "+Cmd.TERMS[bid]
 			reward.text+="   +%d seals"%march.prize(march.active)[2]
 			warning.text=March.CONDITIONS[march.sites[march.active].rule] if not sim.regicide else "Kill the Warden within 180s. Escort kills are optional."
+		if sim.salvage:
+			warning.text="Hold flanks for 2s. Center opens at 18s. Interrupt enemy raids before 10s."
 		if c.ttl>0:
 			warning.text=c.message
 		if bid==1 and not training and legacy.hunt<0 and not endless:
@@ -1565,7 +1592,7 @@ func refresh_command():
 		if warning.text.is_empty():
 			warning.text="Hold the circles. 1 pt per second each. Reinforcements after 9s."
 	if not sim.conquest:
-		status.text="%03ds     "%maxi(0,ceili(180-sim.elapsed))+("RELAY    %.1f  /  %.1f"%sim.score if relay else ("CACHES    %d / 3"%sim.collected if sim.salvage else ("REGICIDE" if sim.regicide else "ELIMINATION")))+"    •    %d selected"%selected.size()
+		status.text="%03ds     "%maxi(0,ceili(180-sim.elapsed))+("RELAY    %.1f  /  %.1f"%sim.score if relay else ("CACHES    %d vs %d   / 3"%[sim.collected,sim.stolen] if sim.salvage else ("REGICIDE" if sim.regicide else "ELIMINATION")))+"    •    %d selected"%selected.size()
 	if endless:
 		status.text="LAST WATCH    /    Wave %d    •    %d standing"%[sim.cleared+1,allies.filter(func(u):return u.hp>0).size()]
 	if paused:

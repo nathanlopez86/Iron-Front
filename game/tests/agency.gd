@@ -13,7 +13,7 @@ func _init():
 				if commanded:
 					if mode==3 or mode==0:
 						for i in wing.size():
-							a.troops[i].goal=a.command.sites[i%3].pos if mode==3 else a.deposits[i%3].pos
+							a.troops[i].goal=a.command.sites[i%3].pos if mode==3 else a.deposits[mini(i,2)].pos
 							a.troops[i].hold=true
 				for tick in 5401:
 					if commanded and tick%30==0:

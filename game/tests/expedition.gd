@@ -22,6 +22,9 @@ func _init():
 			r.outfit(a)
 			for tick in 5402:
 				if tick%24==0:
+					if stage==0 and tick==240:
+						for unit in a.troops.slice(0,2):
+							unit.goal=Vector2.ZERO
 					var foes=a.troops.filter(func(u):return u.team and u.hp>0)
 					var friends=a.troops.filter(func(u):return not u.team and u.hp>0)
 					if friends.size() and foes.size():

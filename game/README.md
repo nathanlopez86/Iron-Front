@@ -1,7 +1,11 @@
-# Iron Front • Ashfall
+# Iron Front • Contested Ground
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
+
+## Contested Ground
+
+In Salvage, Relay and Dominion, squads start on hold after deployment unless assigned to pursue objectives. Give movement orders or press Space to advance. Cache countdowns and enemy extraction rings appear on the field. The updated Aurum rigs retain live weapons and armor.
 
 ## Ashfall
 
@@ -81,7 +85,7 @@ Click the faction name beneath Iron Front until Aurum Court appears. The four-pe
 Choose **Rift** at the bottom right of the Forge and plan your deployment. This optional expedition reuses three campaign battlefields. Campaign progress stays separate. Your regular XP, cache alloy, victory pay and medals carry back to the same career.
 
 1. **Ash landing** — Secure three caches under artillery. Try sending one veteran to each nearby cache and the rest to the center. Keep moving when the red circles appear.
-2. **The crossing** — Hold the moving relay for 30 seconds or wipe out the hunters. Press F to direct your selection to the current relay.
+2. **The crossing** — Hold the moving relay for 30 seconds. Press F to direct your selection to the current relay.
 3. **The heart engine** — Destroy the healer and isolate the Warden. At half hull it marks every surviving ally for bombardment. Move immediately or use a barrier.
 
 After each win, use the Rift button to bank the bonus or choose a kit for the next fight. Extract after one win for 3 alloy and 1 core or after two for 7 alloy and 3 cores. Three wins automatically bank 13 alloy and 6 cores and permanently unlock **Riftbreaker** in War Map → Medals. These are alternative totals. Each stage has three medals.
@@ -141,7 +145,7 @@ The active valid roster saves on deployment, campaign or armory entry and upgrad
 
 Click the faction button below the title to switch armies. Each keeps its unsaved draft during the session. Hover equipment for stat comparisons. Left click advances and right click goes back. The seventh specialization in each faction heals one nearby wounded ally. Every nonstandard specialization costs 12 points. Stat previews show direct base damage before armor, poison, splash or conditional bonuses.
 
-Salvage opens the campaign. Pause with P, select one fast unit and right click the upper left gold circle. Send a second unit to the lower left and your remaining forces to the center. Unpause. Hold each cache for two cumulative seconds with no enemy inside. Each pays one alloy immediately, even if you later lose or retreat. Three caches or enemy elimination wins. Elimination pays only for caches already collected.
+Salvage opens the campaign. Pause with P, select one fast unit and right click the upper left gold circle. Send a second unit to the lower left and your remaining forces to the center. Unpause. Hold each cache for two cumulative seconds with no enemy inside. Each pays one alloy immediately, even if you later lose or retreat. First to three wins. The center unlocks after 18 seconds. Red rings mark hostile raids. Enter the ring to freeze their 10-second countdown. Clear enemies to drain their progress. If time expires before you extract three, you lose.
 
 In the forge, select a chassis and spend 2, 3 or 4 alloy per rank below its preview. Each of three tracks has three ranks. Each rank grants all units of that chassis 10 hull, 5% base hit damage or 6% of unmodified movement speed. Upgrades apply to saved armies too. Purchases are permanent. Wins, alloy and research persist locally in user://wings.cfg.
 
@@ -154,7 +158,7 @@ Try ceramic Bastions up front to absorb repeater volleys. Sun lances bypass cera
 
 Units advance automatically. Pause with P and issue orders while paused. Left click selects, Shift adds and A selects all. Right click terrain to move and hold or an enemy to focus fire. Formation toggles spacing for future moves. H holds position and Space resumes autonomous combat. Esc abandons the sortie.
 
-Amber health bars indicate cover near ruins. Incoming hits beyond three units deal 35% less damage there. In Relay, occupy the gold circle uncontested for 30 cumulative seconds or eliminate all opponents. Arena requires elimination. At 180 seconds the higher relay time wins and ties draw. Wins persist locally and change the final enemy’s weapon and add plating after the first win.
+Amber health bars indicate cover near ruins. Incoming hits beyond three units deal 35% less damage there. In Relay, occupy the gold circle uncontested for 30 cumulative seconds. Arena requires elimination. At 180 seconds the higher relay time wins and ties draw. Wins persist locally and change the final enemy’s weapon and add plating after the first win.
 
 ## Chassis and command abilities
 Choose Idle, Stride or Fire under the model. The Kestrel hits 50% harder on its first shot within a second of movement. Bastion reduces direct weapon damage by 22% on hold. Halo repairs nearby allies for 1.6 hull per second within 4.5 m. Watch for six-legged Briars and floating Blooms that regenerate 0.8 hull per second.

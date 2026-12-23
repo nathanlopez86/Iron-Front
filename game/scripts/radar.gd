@@ -43,7 +43,7 @@ func _draw():
 		draw_rect(Rect2(project(Vector2(rock))-Vector2.ONE*8,Vector2.ONE*16),Art.STEEL)
 	for d in a.deposits:
 		if not d.done:
-			draw_circle(project(d.pos),6,Art.GOLD,false,2)
+			draw_circle(project(d.pos),6,Art.FIRE if d.raid>0 else Art.GOLD,false,2)
 	for s in a.command.sites:
 		draw_circle(project(s.pos),13,[Art.GOLD,Art.ICE,Art.FIRE][s.owner+1],false,2)
 	if a.relay:

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const TITLES=["Ash landing","The crossing","The heart engine"]
-const INTEL=["Secure three caches or wipe out the defenders.","Hold the relay for 30 s or wipe out the hunters.","Destroy the Warden and its escort."]
+const INTEL=["First to three caches. Center opens at 18s.","Hold the moving relay for 30 seconds.","Destroy the Warden and its escort."]
 const DANGER=["Artillery every 6 s. Split your wing.","Fast hunters. Protect your back line.","At half hull the Warden targets all allies."]
 const MAPS=[3,4,5]
 const MODES=[0,1,2]
