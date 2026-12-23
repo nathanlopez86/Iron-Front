@@ -38,6 +38,31 @@ var beacon
 var command
 var warning
 var markers={}
+const Cmd=preload("command.gd")
+var staging=false
+var bid=1
+var site_models=[]
+var allies=[]
+var hud=[]
+var field_marks=[]
+var readout
+var info
+var reward
+var select_box
+var anchor=null
+var groups={}
+var range_ring
+var stage_objects
+var skill_button
+var recovery_button
+var skill_hint
+var pace=1.0
+var pace_button
+var formation_button
+var reserve_bar
+var reinforce
+var assault
+var threat_ring
 const ROLES=["KESTREL    /    +50% opening hit after moving","BASTION    /    22% less damage on hold","BRIAR    /    Leech fangs restore hull","BLOOM    /    Regenerates in combat","HALO    /    Repairs allies within 4.5 m"]
 const CHASSIS=[0,1,4]
 var spread=2
@@ -211,9 +236,9 @@ func forge(note=""):
 	label_at(441,743,ROLES[row[0]],16,Art.BONE)
 	var pending=war.points(pilot(slot))
 	button(1072,538,320,"VETERANS    /    Points   %d"%pending,workshop,true)
-	button(1072,593,320,"WAR MAP    /    Change mission",map_page,true)
+	button(1072,593,320,"WAR MAP    /    Try Dominion",map_page,true)
 	label_at(1072,651,"Win    Alloy +%d    Cores +%d    XP +30"%payout(),16,Art.GOLD)
-	button(1072,691,320,"DEPLOY WING    →" if total<=600 else "OVER BUDGET",deploy,true).disabled=total>600
+	button(1072,691,320,"DEPLOY WING    →" if total<=600 else "OVER BUDGET",prepare,true).disabled=total>600
 	label_at(1072,750,"Hover parts to compare  •  RMB goes back",15,Art.ICE)
 
 func cycle(i,direction=1):
@@ -261,7 +286,10 @@ func load_army():
 func point(p):
 	return Vector3(p.x,0,p.y)
 
-func deploy():
+func prepare():
+	deploy(true)
+
+func deploy(planning=false):
 	if not F.valid(rows):
 		return
 	clear(ui)
@@ -272,10 +300,19 @@ func deploy():
 	paid=0
 	veins.clear()
 	page="battle"
+	staging=planning
+	pace=1.0
+	groups.clear()
+	anchor=null
+	hud.clear()
+	field_marks.clear()
+	site_models.clear()
+	allies.clear()
 	persist()
-	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0))
+	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode==3)
 	for i in rows.size():
 		war.apply_to(sim.troops[i],pilot(i))
+	war.apply_charter(sim)
 	for d in sim.deposits:
 		var node=Node3D.new()
 		world.add_child(node)
@@ -288,9 +325,18 @@ func deploy():
 	cam.position=Vector3(0,32,22)
 	cam.look_at(Vector3.ZERO)
 	art.field(world,sim.obstacles)
-	shade(0,0,1440,70)
-	shade(0,678,1440,132)
-	shade(453,72,580,40)
+	shade(0,0,1440,94)
+	shade(0,657,1440,153)
+	for i in sim.command.sites.size():
+		var site=sim.command.sites[i]
+		var ring=art.part(world,point(site.pos)+Vector3.UP*0.08,Vector3.ONE*2.8,Art.GOLD,3)
+		var tag=Label3D.new()
+		tag.position=point(site.pos)+Vector3.UP*0.75+Vector3(0,0,-2.4)
+		tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		tag.font_size=26
+		tag.pixel_size=0.02
+		world.add_child(tag)
+		site_models.append([ring,tag])
 	if relay:
 		beacon=art.part(world,Vector3.UP*0.05,Vector3(3.5,1,3.5),Art.GOLD,3)
 	for u in sim.troops:
@@ -313,25 +359,47 @@ func deploy():
 		u.ring=art.part(u.node,Vector3.UP*0.07,Vector3.ONE,Art.ICE,3)
 		u.aura=art.part(u.node,Vector3.UP*0.45,Vector3.ONE*1.18,Art.GOLD,3)
 		u.bar=art.part(u.node,Vector3.UP*2.5,Vector3(1.6,0.09,0.09),Art.FIRE if u.team else Art.ICE)
+		var effect_ring=art.part(u.node,Vector3.UP*0.32,Vector3.ONE*1.21,Art.GOLD,3)
+		effect_ring.visible=false
+		u.status_ring=effect_ring
+		if not u.team:
+			u.path_line=art.part(world,Vector3.ZERO,Vector3.ONE,Art.ICE)
+			u.path_line.visible=false
+		if not u.team:
+			allies.append(u)
+	threat_ring=art.part(world,Vector3.ZERO,Vector3.ONE*1.4,Art.FIRE,3)
+	threat_ring.visible=false
 	select_all()
-	label_at(1030,697,"Win    Alloy +%d    Cores +%d"%payout(),16,Art.GOLD)
-	status=label_at(42,21,"",23,Art.ICE)
-	button(985,17,128,"Formation",formation)
-	button(1124,17,128,"Pause   [P]",pause)
-	button(1262,17,138,"Forge   [Esc]",forge)
-	command=label_at(46,693,"",18,Art.ICE)
-	warning=label_at(480,77,"",21,Art.GOLD)
-	button(346,687,196,"Q    Barrier    35",func(): ability(0))
-	button(552,687,238,"E    Strike cursor    45",func(): targeting=true; refresh())
-	button(800,687,210,"R    Surge    30",func(): ability(2))
-	label_at(44,753,"LMB   Select       Shift   Add       A   All       RMB   Move / Focus fire       H   Hold       Space   Advance       F   Relay       P   Pause",18)
+	range_ring=art.part(world,Vector3.ZERO,Vector3.ONE,Art.ICE,3)
+	range_ring.mesh.inner_radius=0.992
+	status=label_at(32,13,"",21,Art.ICE)
+	warning=label_at(33,55,"",17,Art.GOLD)
+	reward=label_at(948,56,"",16,Art.BONE)
+	button(1260,6,153,"Forge   [Esc]",forge)
+	select_box=ColorRect.new()
+	select_box.color=Color(0.32,0.86,0.89,0.25)
+	select_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(select_box)
+	select_box.hide()
+	for i in allies.size():
+		var card=button(25+i*174,663,166,"",select_card.bind(i))
+		card.add_theme_font_size_override("font_size",14)
+		card.tooltip_text=Cmd.HELP[allies[i].row[0]]
+		hud.append(card)
+	if staging:
+		setup_planning()
+	else:
+		battle_controls()
 	refresh()
 
 func formation():
 	spread=3 if spread==2 else 2
+	formation_button.text="Open" if spread==3 else "Close"
 	refresh()
 
 func pause():
+	if staging:
+		return
 	paused=not paused
 	refresh()
 
@@ -345,7 +413,8 @@ func refresh():
 		u.aura.material_override=art.materials[Art.ICE if u.guard>0 else Art.GOLD]
 		u.bar.scale.x=max(0.001,1.6*u.hp/u.max_hp)
 		u.bar.material_override=art.materials[Art.GOLD] if u.cover else null
-	command.text="CHARGE     %03d / 100"%sim.energy
+	if not staging:
+		command.text="CHARGE    %03d"%sim.energy
 	warning.text=""
 	if relay:
 		beacon.position=point(sim.center)+Vector3.UP*0.05
@@ -362,9 +431,13 @@ func refresh():
 		warning.text="STRIKE    /    LEFT CLICK TARGET    •    RMB CANCEL"
 	if save_error:
 		warning.text="SAVE FAILED    /    CHECK DISK ACCESS"
-	status.text="%03ds    "%ceil(180-sim.elapsed)+("PAUSED    " if paused else "")+("RELAY   %.1f   /   %.1f"%sim.score if relay else ("SALVAGE   %d / 3    +%d ALLOY"%[sim.collected,paid] if sim.salvage else "ELIMINATION"))+"      %d SELECTED     %s"%[selected.size(),"OPEN" if spread==3 else "CLOSE"]
+
+	refresh_command()
 
 func order(p,enemy):
+	if staging:
+		position_group(p)
+		return
 	for i in selected.size():
 		var u=selected[i]
 		u.focus=enemy
@@ -378,6 +451,7 @@ func order(p,enemy):
 			if dest!=null:
 				u.goal=Vector2(dest)
 				u.hold=true
+	show_order(p,enemy)
 
 func _unhandled_input(e):
 	if page not in ["forge","battle"]:
@@ -404,11 +478,25 @@ func _unhandled_input(e):
 			var index=e.keycode-KEY_1
 			if index<rows.size() and sim.troops[index].hp>0:
 				selected=[sim.troops[index]]
+		if e.keycode in [KEY_Z,KEY_C,KEY_V]:
+			if e.ctrl_pressed:
+				groups[e.keycode]=selected.duplicate()
+				sim.command.announce("Group saved")
+			elif groups.has(e.keycode):
+				selected=groups[e.keycode].filter(func(u):return u.hp>0)
 		match e.keycode:
+			KEY_ENTER:
+				if staging:
+					start_combat()
+			KEY_X: use_skill()
+			KEY_T: rescue()
+			KEY_G: commit_reserve(false)
+			KEY_B: commit_reserve(true)
 			KEY_ESCAPE:
 				forge()
 				return
 			KEY_P: pause()
+			KEY_TAB: toggle_pace()
 			KEY_F:
 				if relay:
 					order(sim.center,null)
@@ -422,6 +510,10 @@ func _unhandled_input(e):
 					u.focus=null
 					u.hold=e.keycode==KEY_H
 		refresh()
+	if e is InputEventMouseMotion and anchor!=null:
+		select_box.position=anchor.min(e.position)
+		select_box.size=(anchor-e.position).abs()
+		select_box.visible=anchor.distance_to(e.position)>9
 	if e is InputEventMouseButton and e.pressed:
 		if targeting:
 			if e.button_index==1:
@@ -439,6 +531,7 @@ func _unhandled_input(e):
 				under=u
 				radius=d
 		if e.button_index==1:
+			anchor=e.position
 			if not e.shift_pressed:
 				selected.clear()
 			if under!=null and under not in selected:
@@ -449,9 +542,13 @@ func _unhandled_input(e):
 		refresh()
 
 func _physics_process(dt):
-	if sim==null or paused or sim.winner>=0:
+	if sim==null or staging or paused or sim.winner>=0:
 		return
+	dt*=pace
 	sim.tick(dt)
+	for effect_data in sim.command.effects:
+		impact(point(effect_data[0])+Vector3.UP,Art.ICE if effect_data[1]==4 else Art.GOLD,1.18)
+	sim.command.effects.clear()
 	if sim.collected>paid:
 		ore+=sim.collected-paid
 		paid=sim.collected
@@ -479,7 +576,11 @@ func _physics_process(dt):
 		cue(CRUNCH)
 	for u in sim.troops:
 		if not u.node.visible:
-			continue
+			if u.hp<=0:
+				continue
+			u.node.position=point(u.pos)
+			u.node.show()
+			impact(u.node.position,Art.ICE if not u.team else Art.FIRE,0.8)
 		var dest=point(u.pos)
 		if u.hp<=0:
 			u.node.hide()
@@ -551,10 +652,14 @@ func footfall(pos,weight):
 	t.tween_callback(dust.queue_free)
 
 func ability(id):
+	if staging:
+		return
 	var mouse=get_viewport().get_mouse_position()
 	var p=Plane(Vector3.UP,0).intersects_ray(cam.project_ray_origin(mouse),cam.project_ray_normal(mouse))
 	if sim.cast(id,Vector2(clampf(p.x,-17,17),clampf(p.z,-10,10)),selected):
 		cue(SHIELD)
+	else:
+		sim.command.announce("Check charge and unit selection")
 	refresh()
 
 func impact(pos,tint,size):
@@ -661,7 +766,7 @@ func toggle_light():
 	forge()
 
 func mission_name():
-	return Career.MISSIONS[mission][0] if mission>=0 else "Free battle"
+	return Career.MISSIONS[mission][0] if mission>=0 else ["Salvage","Relay","Elimination","Dominion"][mode]
 
 func payout():
 	return [Career.MISSIONS[mission][3],Career.MISSIONS[mission][4]] if mission>=0 else [2,1]
@@ -771,11 +876,39 @@ func map_page():
 		button(1035,164+d*84,345,["Balanced","Forced march","Iron line"][d],choose_doctrine.bind(d),war.doctrine==d)
 		label_at(1035,212+d*84,["Standard issue","+18% movement, −10% hull","+20 hull, −14% movement"][d],16)
 	label_at(1035,443,"FREE BATTLES    /    Replay anytime",16,Art.GOLD)
-	for i in 3:
-		button(1035,486+i*54,345,["Salvage","Relay","Elimination"][i],free_battle.bind(i),mission<0 and mode==i)
+	for i in 4:
+		button(1035,477+i*51,345,["Salvage","Relay","Elimination","Dominion   /   Three sectors"][i],free_battle.bind(i),mission<0 and mode==i)
 	label_at(55,696,"Win the front mission to advance. Clear the Black Gate to start a harder campaign.",18)
-	label_at(55,736,"Each secured cache banks 1 alloy immediately. Finish a defeat for 1 more alloy and veteran XP.",16,Art.ICE)
-	button(1035,699,345,"Return to assembly",forge,true)
+	label_at(55,736,"COMMAND MEDALS    %d / 30    •    Earn medals to unlock new starting orders."%war.honors(),16,Art.ICE)
+	button(1035,699,345,"Medals    /    "+Career.CHARTERS[war.charter][0],honors_page,true)
+
+func honors_page():
+	overlay("HONORS    /    %d OF 30"%war.honors(),"honors")
+	label_at(52,113,"Win with each objective for one medal. Repeat wins still pay the extra core.",18,Art.GOLD)
+	for j in 3:
+		label_at(329+151*j,173,Cmd.BIDS[j],15,Art.ICE)
+	for i in 10:
+		var title=Career.MISSIONS[i][0] if i<6 else ["Salvage","Relay","Elimination","Dominion"][i-6]
+		var y=213+i*48
+		label_at(52,y,title,18)
+		for j in 3:
+			var earned=war.medals.get(title,0)&(1<<j)
+			label_at(343+151*j,y,"WON" if earned else "—",16,Art.GOLD if earned else Art.STEEL)
+	label_at(814,173,"STARTING ORDERS    /    Choose one",19,Art.ICE)
+	for i in Career.CHARTERS.size():
+		var c=Career.CHARTERS[i]
+		var y=220+108*i
+		button(814,y,557,c[0]+("   /   %d medals"%c[1] if c[1]>0 else ""),set_charter.bind(i),war.charter==i).disabled=war.honors()<c[1]
+		var caption=label_at(814,y+50,c[2],15)
+		caption.size.x=550
+		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	button(52,713,276,"Back to war map",map_page,true)
+
+func set_charter(index):
+	if war.honors()>=Career.CHARTERS[index][1]:
+		war.charter=index
+		persist()
+	honors_page()
 
 func choose_doctrine(d):
 	war.doctrine=d
@@ -804,11 +937,35 @@ func finish_sortie():
 	if win:
 		wave+=1
 		config.set_value("career","wins",wave)
+	var achieved=sim.command.completed(sim,bid)
+	var key=mission_name()
+	if achieved:
+		result.cores+=1
+		war.shards+=1
+		war.medals[key]=war.medals.get(key,0)|(1<<bid)
+	if win:
+		war.records[key]=minf(war.records.get(key,INF),sim.elapsed)
 	ore+=result.alloy
 	report=result
 	persist()
 	overlay(["VICTORY","DEFEAT","DRAW"][sim.winner]+"    /    "+mission_name().to_upper(),"report")
 	label_at(55,111,"ALLOY   +%d      /      CORES   +%d      /      CACHES BANKED   %d"%[result.alloy+paid,result.cores,paid],24,Art.GOLD)
+	label_at(1020,158,"COMMAND REPORT",20,Art.ICE)
+	var recap=sim.command
+	var lines=[
+		Cmd.BIDS[bid]+("   +1 core" if achieved else "   /   Missed"),
+		"Duration    %.1f s"%sim.elapsed,
+		"Crossfire hits    %d"%recap.flanks,
+		"Exposed hits    %d"%recap.assists,
+		"Signature abilities    %d"%recap.casts,
+		"Strike damage    %d"%recap.strike_damage,
+		"Damage blocked    %d"%recap.blocked,
+		"Hull restored    %d"%(recap.healing+recap.damage_denied),
+		"Reserve    "+(recap.reserve if recap.reserve else "Unused"),
+		"Sectors   %d   /   Score   %d – %d"%[recap.captures,sim.score[0],sim.score[1]] if sim.conquest else "Rescues    %d"%recap.rallies,
+		"Personal best    %.1f s"%war.records[key] if war.records.has(key) else "No victory yet"]
+	for j in lines.size():
+		label_at(1020,206+j*38,lines[j],17,Art.GOLD if j==0 else Art.BONE)
 	label_at(55,163,"VETERAN                         DIRECT KILLS              EXPERIENCE                   PROMOTION",16,Art.ICE)
 	for i in result.records.size():
 		var rec=result.records[i]
@@ -823,10 +980,12 @@ func finish_sortie():
 		relay=mode==1
 		label_at(55,653,"Unlocked    /    "+mission_name(),21,Art.GOLD)
 	else:
-		label_at(55,653,"Your veterans keep their XP. Refit and try another approach.",19)
+		label_at(55,653,"Victory secured. Try another medal or refit your wing." if win else "XP banked. Try splitting your wing to hit from two sides.",19)
 	button(55,710,300,"Spend XP and cores",workshop,true)
 	button(376,710,300,"Review war map",map_page)
 	button(697,710,300,"Upgrade chassis",forge)
+	button(1020,710,350,"Next operation" if result.advance else "Redeploy",prepare,true)
+	button(1020,648,350,"Honors    /    Medals  %d"%war.honors(),honors_page)
 
 func wreck(u,pos):
 	var bio=F.organic(u.row)
@@ -851,3 +1010,237 @@ func change_stance():
 		workshop()
 	else:
 		forge()
+
+func select_card(i):
+	if allies[i].hp>0:
+		if Input.is_key_pressed(KEY_SHIFT):
+			if allies[i] in selected:
+				selected.erase(allies[i])
+			else:
+				selected.append(allies[i])
+		else:
+			selected=[allies[i]]
+	refresh()
+
+func setup_planning():
+	stage_objects=Node3D.new()
+	world.add_child(stage_objects)
+	for x in range(-17,-9):
+		for z in range(-9,10,2):
+			art.part(stage_objects,Vector3(x,0.04,z),Vector3(0.1,0.04,0.1),Art.ICE)
+	art.part(stage_objects,Vector3(-9.55,0.03,0),Vector3(0.055,0.06,20),Art.ICE)
+	field_marks.append(button(1002,6,246,"START BATTLE    [Enter]",start_combat,true))
+	for j in 3:
+		var challenge=button(25+j*247,718,235,Cmd.BIDS[j],choose_bid.bind(j),bid==j)
+		challenge.tooltip_text=Cmd.TERMS[j]
+		field_marks.append(challenge)
+	field_marks.append(button(818,718,165,"Spearhead",preset.bind(0)))
+	field_marks.append(button(993,718,165,"Split flanks",preset.bind(1)))
+	field_marks.append(button(1168,718,220,"Defensive line",preset.bind(2)))
+	info=label_at(29,773,"",16,Art.GOLD)
+	field_marks.append(info)
+
+func choose_bid(j):
+	bid=j
+	for item in field_marks:
+		item.hide()
+		item.queue_free()
+	field_marks.clear()
+	stage_objects.queue_free()
+	setup_planning()
+	refresh()
+
+func preset(index):
+	for i in allies.size():
+		var u=allies[i]
+		var offset=i-(allies.size()-1)*0.5
+		var pos=Vector2(-11-absf(offset),offset*2)
+		if index==1:
+			pos=Vector2(-11-2*floori(i/2.0),(-1 if i%2 else 1)*(6+i%3))
+		if index==2:
+			pos=Vector2(-12 if u.arm.reach<4 else -16,offset*2.5)
+		set_start(u,pos)
+	refresh()
+
+func set_start(u,pos):
+	pos=pos.clamp(Vector2(-17,-9),Vector2(-10,9))
+	if sim.free_cell(pos)==null:
+		return
+	u.pos=pos
+	u.spawn=pos
+	u.goal=null
+	u.focus=null
+	u.dest=null
+	u.node.position=point(pos)
+
+func position_group(p):
+	if p.x> -9.5:
+		sim.command.announce("Choose a position inside the blue deployment zone")
+		return
+	for i in selected.size():
+		var offset=Vector2(-int(i/4.0)*2.3,2.3*(i%4-(mini(4,selected.size())-1)*0.5))
+		set_start(selected[i],p+offset)
+	refresh()
+
+func start_combat():
+	if not staging:
+		return
+	staging=false
+	stage_objects.queue_free()
+	for item in field_marks:
+		item.hide()
+		item.queue_free()
+	field_marks.clear()
+	battle_controls()
+	sim.command.announce("Signal received   /   "+Career.GOALS[mode])
+	cue(SHIELD)
+	refresh()
+
+func battle_controls():
+	reserve_bar=label_at(589,16,"",16,Art.GOLD)
+	reinforce=button(617,7,172,"G   Reinforce",commit_reserve.bind(false),true)
+	assault=button(797,7,171,"B   Assault",commit_reserve.bind(true),true)
+	reinforce.tooltip_text="All living allies restore 25% hull and gain a 3 second barrier."
+	assault.tooltip_text="Ready all signature abilities and surge the wing for 6 seconds."
+	reserve_bar.tooltip_text="Earn reserves from combos, kills, abilities, objectives and blocking artillery."
+
+	formation_button=button(978,6,83,"Open" if spread==3 else "Close",formation)
+	formation_button.tooltip_text="Switch spacing for group moves"
+	pace_button=button(1069,6,72,"1×",toggle_pace)
+	pace_button.tooltip_text="Tab    /    Toggle tactical half speed"
+	button(1149,6,103,"Pause P",pause)
+	command=label_at(25,728,"",17,Art.ICE)
+	button(196,718,158,"Q    Barrier  35",func(): ability(0))
+	button(365,718,158,"E    Strike  45",func(): targeting=true; refresh())
+	button(534,718,158,"R    Surge  30",func(): ability(2))
+	skill_button=button(706,718,317,"X    Signature",use_skill,true)
+	recovery_button=button(1034,718,213,"T    Last stand",rescue)
+	recovery_button.tooltip_text="Once per battle. Select a veteran below 45% hull for a cleanse, 32% repair and barrier."
+	button(1259,718,151,"All   [A]",select_all_and_refresh)
+	skill_hint=label_at(25,774,"",16,Art.BONE)
+
+func select_all_and_refresh():
+	select_all()
+	refresh()
+
+func use_skill():
+	if staging:
+		return
+	if selected.size()!=1:
+		sim.command.announce("Select one veteran for a signature ability")
+	elif sim.command.signature(sim,selected[0]):
+		cue(SHIELD)
+	refresh()
+
+func rescue():
+	if staging:
+		return
+	if selected.size()==1 and sim.command.rally(sim,selected[0]):
+		cue(SHIELD)
+	else:
+		sim.command.announce("Once per battle   /   Select one ally at 45% hull or less")
+	refresh()
+
+func show_order(p,enemy):
+	if selected.is_empty():
+		return
+	var pos=enemy.pos if enemy!=null else p
+	var ring=art.part(world,point(pos)+Vector3.UP*0.15,Vector3.ONE*1.5,Art.FIRE if enemy!=null else Art.ICE,3)
+	var t=ring.create_tween()
+	t.tween_property(ring,"scale",Vector3.ONE*0.07,0.65)
+	t.tween_callback(ring.queue_free)
+
+func refresh_command():
+	var c=sim.command
+	for i in allies.size():
+		var u=allies[i]
+		var card=hud[i]
+		var hp=ceili(100*maxf(0,u.hp)/u.max_hp)
+		card.disabled=hp<=0
+		var destination=u.goal
+		if u.focus!=null and u.focus.hp>0:
+			destination=u.focus.pos
+		u.path_line.visible=hp>0 and u in selected and destination!=null and destination.distance_to(u.pos)>0.2
+		if u.path_line.visible:
+			var midpoint=point((destination+u.pos)*0.5)+Vector3.UP*0.18
+			u.path_line.position=midpoint
+			u.path_line.rotation.y=atan2(destination.x-u.pos.x,destination.y-u.pos.y)
+			u.path_line.scale=Vector3(0.032,0.028,destination.distance_to(u.pos))
+			u.path_line.material_override=art.materials[Art.FIRE if u.focus!=null else Art.ICE]
+		card.text="%d    %s    %d%%\n%s"%[i+1,Career.NAMES[u.veteran],hp,Cmd.SKILLS[u.row[0]] if hp>0 else ("Return in %ds"%ceili(maxf(0,u.return_time)) if sim.conquest else "FALLEN")]
+		card.modulate=Art.FIRE if hp<=30 else (Color.WHITE if u in selected else Color("9bafa8"))
+		card.get_theme_stylebox("normal").border_color=Art.ICE if u in selected else Art.STEEL
+	for u in sim.troops:
+		u.status_ring.visible=u.stun>0 or u.exposed>0
+	for j in site_models.size():
+		var site=c.sites[j]
+		var color=[Art.GOLD,Art.ICE,Art.FIRE][site.owner+1]
+		site_models[j][0].material_override=art.materials[color]
+		site_models[j][1].modulate=color
+		site_models[j][1].text=Cmd.TITLES[j]+"   "+("CONTESTED" if site.pressure==2 else "%d%%"%roundi(absf(site.control)*100))
+	range_ring.visible=false
+	if staging:
+		status.text="DEPLOYMENT    /    "+mission_name().to_upper()+"    /    "+Career.GOALS[mode]
+		warning.text="Select cards or drag a box. Right click inside the blue zone to reposition. Press Enter to engage."
+		reward.text="Victory    +%d alloy    +%d cores"%payout()
+		var earned=(war.medals.get(mission_name(),0)&(1<<bid))!=0
+		info.text="BONUS   +1 CORE    /    "+Cmd.TERMS[bid]+("    •    Medal already earned" if earned else "    •    New medal available")
+		if c.ttl>0:
+			warning.text=c.message
+		if bid==1:
+			info.text+="    •    Hit from two sides or expose a target with X."
+		return
+	var ready=c.momentum>=100 and c.reserve.is_empty()
+	reinforce.visible=ready
+	assault.visible=ready
+	reserve_bar.visible=not ready
+	reserve_bar.text=("RESERVE   %d / 100    •    Earn combos"%c.momentum) if c.reserve.is_empty() else "RESERVE   /   "+c.reserve.to_upper()
+	if sim.conquest:
+		status.text="DOMINION   %d  vs  %d   •   First to 60"%sim.score
+		if warning.text.is_empty():
+			warning.text="Hold the circles. 1 pt per second each. Reinforcements after 9s."
+	if not sim.conquest:
+		status.text="%03ds     "%maxi(0,ceili(180-sim.elapsed))+("RELAY    %.1f  /  %.1f"%sim.score if relay else ("CACHES    %d / 3"%sim.collected if sim.salvage else "ELIMINATION"))+"    •    %d selected"%selected.size()
+	if paused:
+		status.text="PAUSED    "+status.text
+	reward.text="BONUS    "+[("Keep everyone alive" if allies.all(func(u):return u.hp>0 and u.losses==0) else "Casualty suffered"),"Combo hits   %d / 6"%c.combo_count(sim),"Blitz   %.1f s left"%maxf(0,35-sim.elapsed)][bid]
+	threat_ring.visible=c.threat_time>0 and c.target_index>=0 and sim.troops[c.target_index].hp>0
+	if threat_ring.visible:
+		threat_ring.position=point(sim.troops[c.target_index].pos)+Vector3.UP*0.15
+		reward.text=c.focus_warning+"   %.1fs"%c.threat_time
+	if c.ttl>0 and not targeting and not save_error and not warning.text.begins_with("INCOMING"):
+		warning.text=c.message
+	skill_hint.text="1–8   Select     •     RMB   Move / focus     •     H   Hold     •     Space   Advance     •     Ctrl + Z, C or V   Save group     •     Z, C or V   Recall"
+	skill_button.disabled=selected.size()!=1
+	skill_button.text="X    Select one veteran"
+	recovery_button.disabled=c.contingency
+	recovery_button.text="Rescue spent" if c.contingency else "T    Last stand"
+	if selected.size()==1:
+		var u=selected[0]
+		var kind=u.row[0]
+		skill_hint.text=Career.NAMES[u.veteran]+"   /   "+Cmd.HELP[kind]+"      •      T    Emergency repair below 45% hull"
+		skill_button.disabled=u.stun>0 or u.reuse>0
+		skill_button.text="X    "+Cmd.SKILLS[kind]+("   %.1fs"%u.reuse if u.reuse>0 else "    READY")
+		range_ring.visible=true
+		range_ring.position=point(u.pos)+Vector3.UP*0.042
+		range_ring.scale=Vector3.ONE*[12.0,4.5,7.0,7.0,6.0][kind]
+
+func _input(event):
+	if page=="battle" and anchor!=null and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		if anchor.distance_to(event.position)>9:
+			var rect=Rect2(anchor,event.position-anchor).abs()
+			selected=allies.filter(func(u):return u.hp>0 and rect.has_point(cam.unproject_position(point(u.pos)+Vector3.UP)))
+		select_box.hide()
+		anchor=null
+		refresh()
+
+func commit_reserve(offense):
+	if not staging and sim.command.commit(sim,offense):
+		cue(SHIELD)
+		refresh()
+
+func toggle_pace():
+	if staging:
+		return
+	pace=0.5 if pace==1.0 else 1.0
+	pace_button.text="½×" if pace<1 else "1×"

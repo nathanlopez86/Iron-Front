@@ -59,6 +59,10 @@ func run():
 	assert(game.sim.troops[0].max_hp==180)
 	game.forge()
 	var sim=A.new(F.DEFAULT,false,0,true)
+	# Isolate the uncontested capture rule from the new center sentry.
+	for defender in sim.troops.slice(F.DEFAULT.size()):
+		defender.goal=null
+		defender.hold=true
 	for i in 3:
 		sim.troops[i].pos=sim.deposits[i].pos
 		sim.troops[i].hold=true

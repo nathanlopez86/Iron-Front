@@ -2,6 +2,8 @@ extends RefCounted
 
 const Forge = preload("forge.gd")
 const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vector2i(0,7),Vector2i(0,-7)]
+var command=preload("command.gd").new()
+var conquest=false
 var obstacles=ROCKS
 var mission_id=-1
 var grid = AStarGrid2D.new()
@@ -71,7 +73,17 @@ func tactics(dt):
 		if h.time<=0:
 			for u in troops:
 				if u.hp>0 and u.team!=h.team and u.pos.distance_to(h.pos)<=h.radius:
-					u.hp-=(23 if h.team else 39)*(0.25 if u.guard>0 else 1.0)
+					var hit=(23 if h.team else 39)*(0.25 if u.guard>0 else 1.0)
+					if h.team==0:
+						if u.stun>0:
+							hit*=1.5
+							command.earn(20)
+							command.announce("Shatter   /   Strike hit a stunned foe for +50%")
+						command.strike_damage+=minf(u.hp,hit)
+					elif u.guard>0:
+						command.blocked+=23-hit
+						command.earn(12)
+					u.hp-=hit
 			events.append(h)
 			hazards.erase(h)
 	for u in troops:
@@ -104,7 +116,11 @@ func tactics(dt):
 			u.hp=minf(u.max_hp,u.hp+dt*0.8)
 
 
-func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-1,cycle=0):
+func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-1,cycle=0,dominion=false):
+	conquest=dominion
+	if conquest:
+		command.init_sites()
+		obstacles=[Vector2i(-7,-4),Vector2i(7,4),Vector2i(-7,4),Vector2i(7,-4),Vector2i(3,-4),Vector2i(-3,4)]
 	mission_id=mission
 	if mission in [1,4]:
 		obstacles=[Vector2i(-8,0),Vector2i(8,0),Vector2i(-2,5),Vector2i(2,-5),Vector2i(-9,-8),Vector2i(9,8)]
@@ -134,6 +150,10 @@ func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-
 			var rank=research.get(army[i][0],[0,0,0]) if team==0 else [0,0,0]
 			troops.append(Forge.build(army[i],team,Vector2(14*(2*team-1),2.5*(i-(army.size()-1)*0.5)),rank))
 
+	if salvage:
+		var sentry=troops[rows.size()+1]
+		sentry.pos=Vector2(10,0)
+		sentry.goal=Vector2.ZERO
 	if mission>=0:
 		var enemy_index=0
 		for u in troops:
@@ -184,6 +204,9 @@ func tick(dt):
 	if winner>=0:
 		return
 	elapsed+=dt
+	if conquest:
+		reinforce(dt)
+	command.update(self,dt)
 	tactics(dt)
 	separate(dt)
 	var alive=[0,0]
@@ -195,7 +218,12 @@ func tick(dt):
 		for rock in obstacles:
 			if u.pos.distance_to(Vector2(rock))<3.2:
 				u.cover=true
+		if u.stun>0:
+			continue
 		var target=u.focus
+		var hunter=command.hunt(self,u)
+		if hunter!=null:
+			target=hunter
 		if target!=null and target.hp<=0:
 			u.focus=null
 			target=null
@@ -221,6 +249,8 @@ func tick(dt):
 			if u.pos.distance_to(u.goal)<0.1:
 				u.pos=u.goal
 				u.goal=null
+		elif conquest and hunter==null and u.sector>=0 and u.focus==null and not u.hold and dist>3.0 and u.pos.distance_to(command.sites[u.sector].pos)>2.1:
+			walk(u,command.sites[u.sector].pos,dt)
 		elif u.stance==3 and not u.hold and u.focus==null and advance_objective(u,dt):
 			continue
 		elif u.stance==2 and not u.hold and u.focus==null and u.cooldown>0 and u.arm.reach>4 and dist<u.arm.reach*0.62:
@@ -232,6 +262,8 @@ func tick(dt):
 				if target.cover and dist>3:
 					damage*=0.65
 				if target.guard>0:
+					if u.team:
+						command.blocked+=damage*0.75*0.19
 					damage*=0.25
 				if target.row[0]==1 and target.hold:
 					damage*=0.78
@@ -239,6 +271,8 @@ func tick(dt):
 					damage*=1.5
 					u.rush=0
 				damage*=0.19 if u.team else 0.25
+				if not u.team:
+					damage*=command.amplify(u,target)
 				if u.mod==3 and target.hp<target.max_hp*0.45:
 					damage*=1.45
 				if u.mod==4:
@@ -260,6 +294,8 @@ func tick(dt):
 				target.hp-=damage
 				if target.hp<=0:
 					u.kills+=1
+					if not u.team:
+						command.earn(16)
 				if Forge.organic(u.row):
 					if u.row[1]==0:
 						target.venom=2.5
@@ -271,9 +307,11 @@ func tick(dt):
 					u.hp=min(u.max_hp,u.hp+damage*0.12)
 				shots.append([u,target])
 		elif not u.hold:
+			if conquest and hunter==null and u.sector>=0 and u.focus==null:
+				continue
 			if u.stance==3 and u.focus==null and holding_objective(u):
 				continue
-			if relay and u.focus==null and u.pos.distance_to(center)>3 and dist>6:
+			if relay and hunter==null and u.focus==null and u.pos.distance_to(center)>3 and dist>6:
 				walk(u,center,dt)
 			else:
 				walk(u,target.pos,dt)
@@ -285,7 +323,7 @@ func tick(dt):
 	for i in 2:
 		if relay and inside[i]>0 and inside[1-i]==0:
 			score[i]+=dt
-		if alive[1-i]==0 or score[i]>=30:
+		if (not conquest and alive[1-i]==0) or score[i]>=(60 if conquest else 30):
 			winner=i
 	if salvage and alive[0]>0:
 		for d in deposits:
@@ -300,9 +338,10 @@ func tick(dt):
 				if d.progress>=2:
 					d.done=true
 					collected+=1
+					command.earn(24)
 		if collected>=3:
 			winner=0
-	if alive==[0,0]:
+	if not conquest and alive==[0,0]:
 		winner=2
 	if winner<0 and elapsed>=180:
 		if score[0]==score[1]:
@@ -363,3 +402,32 @@ func holding_objective(u):
 		if not d.done and u.pos.distance_to(d.pos)<2.35:
 			return true
 	return false
+
+func reinforce(dt):
+	for u in troops:
+		if u.hp>0:
+			continue
+		if u.return_time<0:
+			u.return_time=9.0
+			u.losses+=1
+			continue
+		u.return_time-=dt
+		if u.return_time>0:
+			continue
+		u.hp=float(u.max_hp)
+		u.pos=u.spawn
+		u.goal=null
+		u.focus=null
+		u.hold=false
+		u.dest=null
+		u.cooldown=0
+		u.stun=0
+		u.venom=0
+		u.exposed=0
+		u.boost=0
+		u.guard=2
+		u.cross_time=0
+		u.reuse=maxf(0,u.reuse-9)
+		u.return_time=-1
+		if not u.team:
+			command.announce("Reinforcements have arrived")

@@ -23,7 +23,15 @@ const MISSIONS=[
 	["Cinder Fall",0,"Extract under artillery fire every six seconds.",5,2],
 	["Hollow Crown",1,"Defend the relay against a fast hunting pack.",5,3],
 	["The Black Gate",2,"Destroy the Warden and its escort. Kill the healer first.",7,4]]
-const GOALS=["Capture 3 caches","Hold relay for 30s","Destroy all hostiles"]
+const GOALS=["Capture 3 caches","Hold relay for 30s","Destroy all hostiles","Hold sectors to 60"]
+var medals={}
+var charter=0
+const CHARTERS=[
+	["Standard issue",0,"No modifiers."],
+	["Pathfinders",1,"Start with four seconds of Surge. Start with 15 less charge."],
+	["Siege train",3,"Start with 35 extra charge. First strike arrives 3s earlier from the enemy."],
+	["Iron reserve",6,"Start with 50 reserve. Signature skills take 6 seconds to come online."]]
+var records={}
 var xp={}
 var talents={}
 var equipped={}
@@ -38,11 +46,11 @@ const TACTICS=["Advance","Hunt wounded","Skirmish","Secure objectives"]
 const HINTS=["Attack nearby enemies","Focus weakened enemies in range","Back away between ranged attacks","Rush unguarded caches or the relay"]
 
 func read_data(cfg):
-	for field in ["xp","talents","equipped","owned","shards","stage","deployments","assignments","doctrine","stance"]:
+	for field in ["xp","talents","equipped","owned","shards","stage","deployments","assignments","doctrine","stance","medals","records","charter"]:
 		set(field,cfg.get_value("war",field,get(field)))
 
 func write_data(cfg):
-	for field in ["xp","talents","equipped","owned","shards","stage","deployments","assignments","doctrine","stance"]:
+	for field in ["xp","talents","equipped","owned","shards","stage","deployments","assignments","doctrine","stance","medals","records","charter"]:
 		cfg.set_value("war",field,get(field))
 
 func level(id):
@@ -150,3 +158,28 @@ func resolve(army,victory,mission,caches):
 		result.records.append([id,amount,level(id)>previous,u.kills])
 	shards+=result.cores
 	return result
+
+func honors():
+	var total=0
+	for flags in medals.values():
+		for i in 3:
+			total+=int((flags&(1<<i))!=0)
+	return total
+
+func apply_charter(arena):
+	if honors()<CHARTERS[charter][1]:
+		return
+	match charter:
+		1:
+			arena.energy-=15
+			for u in arena.troops:
+				if not u.team:
+					u.boost=4.0
+		2:
+			arena.energy+=35
+			arena.next_barrage-=3
+		3:
+			arena.command.earn(50)
+			for u in arena.troops:
+				if not u.team:
+					u.reuse=6.0

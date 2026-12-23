@@ -71,7 +71,7 @@ static func build(row, team, pos, ranks=[0,0,0]):
 	var pace=1.0+0.06*ranks[2]+[0.0,0.25,-0.12,0.0,0.0,-0.18,0.0][mod]
 	if mod==5:
 		arm.reach+=1.4 if organic(row) else 2.0
-	return {stance=0,traits=[],relic=-1,dealt=0.0,kills=0,veteran=-1,row=row, team=team, pos=pos, hp=float(hp), max_hp=hp, mod=mod, venom=0.0,
+	return {spawn=pos,return_time=-1.0,losses=0,reuse=0.0,exposed=0.0,stun=0.0,last_dir=Vector2.ZERO,cross_time=0.0,combos=0,sector=-1,stance=0,traits=[],relic=-1,dealt=0.0,kills=0,veteran=-1,row=row, team=team, pos=pos, hp=float(hp), max_hp=hp, mod=mod, venom=0.0,
 		speed=frame.speed*shell.speed*pace, block=shell.block, arm=arm,
 		delay=arm.delay*CORES[row[3]].delay, cooldown=0.0, focus=null,
 		goal=null, hold=false, route=[], dest=null, cover=false, guard=0.0, boost=0.0, rush=0.0}

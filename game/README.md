@@ -1,7 +1,27 @@
-# Iron Front • Ashen Reach
+# Iron Front • Dominion
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
+
+## First battle in Dominion
+
+1. Open **War Map → Dominion** to try the new mode. Choose Deploy Wing. The battlefield opens with the clock stopped. Pick a bonus objective, choose Split flanks or select veterans and right click in the blue deployment zone. Press Enter to begin.
+2. Press P to pause while issuing orders. Press Tab for half speed. Drag a selection box, use the numbered cards or press 1–8. Shift adds units. Ctrl + Z, C or V stores a selection. Press that letter alone to recall it.
+3. Send units to different circles. A friendly site earns one point per second until challenged. It stays yours if you leave. A lone veteran captures a neutral sector in 2.5 seconds and extra troops speed this up. Dead units return to their starting positions after about nine seconds. The first side to 60 wins. At 180 seconds the higher score wins.
+4. Select one veteran and press X inside its ability range. Send allies around opposite sides of the same foe. Direct hits from directions more than 84 degrees apart within 2.4 seconds earn 35% bonus damage. Exposure adds 45% and stacks with crossfire. A hit counts once toward the Break their line objective even if it triggers both bonuses.
+5. Watch for hunter warnings. T rescues one selected ally at or below 45% hull once per battle. It clears venom and stun, restores 32% of maximum hull and adds three seconds of protection.
+
+| Chassis | X ability | Cooldown |
+| --- | --- | --- |
+| Kestrel | Expose nearest foe within 12 for six seconds | 13 s |
+| Bastion | Stun nearby enemies for two seconds and inflict 18 damage | 18 s |
+| Briar | Stun and expose the nearest enemy within seven for two seconds | 11 s |
+| Bloom | Poison nearby foes for eight seconds and deal 12 immediate damage | 17 s |
+| Halo | Restore up to 28 hull to each ally within six | 20 s |
+
+Hit a stunned target with E to increase strike damage by 50%. Earn reserve from abilities, coordinated attacks, direct kills, objectives and blocking artillery. At 100 reserve you can use one of two wing orders per battle. G reinforces living allies with 25% repair and three seconds of protection. B resets signature cooldowns and grants six seconds of Surge.
+
+Win while meeting your selected objective to collect an extra core and a medal. No casualties requires zero losses even in Dominion. Blitz requires a win within 35 seconds. Break their line requires six exposure or crossfire hits. Medals are unique per objective per mission or free battle. Repeated successes still pay the bonus core. On the War Map open Medals to choose starting orders unlocked at one, three and six medals. These sidegrades offer speed, command energy or reserve in exchange for a drawback.
 
 ## Your first campaign
 
@@ -56,10 +76,14 @@ From game/ run these commands with Godot on PATH.
     godot --headless -s tests/tactics.gd
     godot --headless -s tests/salvage.gd
     godot --headless -s tests/war.gd
+    godot --headless -s tests/agency.gd
+    godot --headless -s tests/command.gd
+    godot --headless -s tests/field.gd
+    godot -s tests/field.gd -- --shots
     godot -s tests/render.gd
 
-Linux Godot 4.7.2 with headless tests and software OpenGL screenshots. The last command requires a display and writes screenshots under user://. Check output for script errors. The scene test drives methods directly and uses user://qa-wings.cfg. Windows 4.8 import, physical input, sound quality and 1080p performance need testing.
+Linux Godot 4.7.2 with headless tests and software OpenGL screenshots. Each of the last two commands requires a display and writes screenshots under user://. Check output for script errors. The scene test drives methods directly and uses user://qa-wings.cfg. Windows 4.8 import, physical input, sound quality and 1080p performance need testing.
 
-The campaign uses four obstacle layouts on one terrain set, two playable houses and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. The campaign follows a fixed sequence. Thorn armies outperformed Foundry armies in scripted tests. No separate commander system yet. The art remains stylized. Shadows are the only quality toggle.
+Dominion adds its own layout. The campaign uses four obstacle layouts on one terrain set, two playable houses and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. The campaign follows a fixed sequence. Thorn armies outperformed Foundry armies in scripted tests. No separate commander system yet. The art remains stylized. Shadows are the only quality toggle.
 
 Equipment and stats live in scripts/forge.gd, simulation in arena.gd, procedural geometry in art.gd and rig.gd and scene control in front.gd. See CREDITS.md for the included third-party assets.
