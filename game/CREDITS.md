@@ -13,3 +13,5 @@ Kenney distributed the following packs under [CC0](https://creativecommons.org/p
 - [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) — computerNoise, explosionCrunch, forceField, impactMetal, laserLarge and slime (000 variants).
 
 Plate and fang meshes, rig assembly, animations, shader and game rules are original to this build. Godot is MIT licensed. See Godot-License.txt and https://godotengine.org/license/ for engine and third-party notices.
+
+The Ashen Reach hulls (siege, templar, oracle and devourer) are original Blender meshes. To rebuild them from the game directory run `blender -b -P ../tools/carapace.py` with Blender 4.3.2.

@@ -91,7 +91,7 @@ func part(parent,p,size,color,kind=0):
 	parent.add_child(n)
 	return n
 
-func field(parent):
+func field(parent,rocks=preload("arena.gd").ROCKS):
 	part(parent,Vector3(0,-0.34,0),Vector3(38,0.6,24),DARK)
 	var ground=part(parent,Vector3(0,-0.06,0),Vector3(39,0.12,24),STEEL)
 	var terrain=StandardMaterial3D.new()
@@ -122,7 +122,7 @@ func field(parent):
 			part(parent,p,Vector3(2.67,4.3+cos(j*1.3)*1.6,2.83),STEEL,6)
 			part(parent,p+Vector3.UP*1.85,Vector3(1.8,1.64,1.8),STEEL,5)
 		part(parent,Vector3(s*19,1.6,0),Vector3(5,5,1.8),BONE,7).rotation.y=PI/2
-	for rock in preload("arena.gd").ROCKS:
+	for rock in rocks:
 		var p=Vector3(rock.x,0,rock.y)
 		part(parent,p+Vector3.UP*0.54,Vector3(2.9,1.08,2.9),STEEL,4)
 		part(parent,p+Vector3.UP*1.12,Vector3(2.88,1.77,2.88),BONE,6)

@@ -1,20 +1,31 @@
-# Iron Front • Relay Forge
+# Iron Front • Ashen Reach
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
+
+## Your first campaign
+
+1. New profiles start with two alloy. Click Hull below the model to reinforce every unit of its type, or save it for later. Your existing balance carries forward.
+2. Pick a fast Kestrel or Briar. Click Orders until it says Secure objectives. Put another ranged unit on Skirmish so it retreats between shots. Switch between individual units in battle using 1–8.
+3. Open War Map to inspect the six operations, rewards and wing doctrines. Select the front operation and deploy. A victory advances the campaign. Cleared missions can be replayed. After the Black Gate a tougher cycle starts, with enemy health increases capped at 70.
+4. Finish the sortie for the report. Defeats and draws grant 1 alloy and at least 15 XP per deployed veteran. Wins grant at least 30 XP and the listed payout. Survivors earn 5 extra XP. Damage and caches also earn XP. Leaving early via Esc keeps secured cache alloy but forfeits the report rewards.
+5. Click Veterans. The first victory reaches level 2. Spend one point per level on up to three different skills, two ranks each. Rank effects stack, with Last Stand applying its damage reduction multiplicatively. Reset training for free. Rotate reserve to bring in another veteran. Your sixteen veterans keep their progress when changing equipment.
+6. Spend your first core on Furnace Heart for more damage at the cost of durability. Relics can move between veterans for free. Crafting permanently unlocks a single copy. Equip up to one per veteran. Each faction maintains its own veteran assignments.
+
+The active valid roster saves on deployment, campaign or armory entry and upgrades. Save manually before closing to keep last-minute edits. The three army files also store crew assignments. Veteran gear, training, orders, chassis research and doctrine are shared career state. A manual order takes precedence over veteran behavior. Press Space to resume autonomous behavior.
 
 ## Salvage
 
 Click the faction button below the title to switch armies. Each keeps its unsaved draft during the session. Hover equipment for stat comparisons. Left click advances and right click goes back. The seventh specialization in each faction heals one nearby wounded ally. Every nonstandard specialization costs 12 points. Stat previews show direct base damage before armor, poison, splash or conditional bonuses.
 
-Salvage is the default mode. Pause with P, select one fast unit and right click the upper left gold circle. Send a second unit to the lower left and your remaining forces to the center. Unpause. Hold each cache for two cumulative seconds with no enemy inside. Each pays one alloy immediately, even if you later lose or retreat. Three caches or enemy elimination wins. Elimination pays only for caches already collected.
+Salvage opens the campaign. Pause with P, select one fast unit and right click the upper left gold circle. Send a second unit to the lower left and your remaining forces to the center. Unpause. Hold each cache for two cumulative seconds with no enemy inside. Each pays one alloy immediately, even if you later lose or retreat. Three caches or enemy elimination wins. Elimination pays only for caches already collected.
 
 In the forge, select a chassis and spend 2, 3 or 4 alloy per rank below its preview. Each of three tracks has three ranks. Each rank grants all units of that chassis 10 hull, 5% base hit damage or 6% of unmodified movement speed. Upgrades apply to saved armies too. Purchases are permanent. Wins, alloy and research persist locally in user://wings.cfg.
 
 The Thorn Communion trades direct fire for poison, acid splash and life drain. Its Siphon specialization recovers additional health. The Foundry Capacitor converts direct hits into command charge. The command abilities below are shared across factions.
 
 ## First sortie
-Choose a wing member on the left and click a part on the right to cycle options. Drag the preview to turn it and scroll to zoom. Spend up to 600 points on one to eight machines. Save explicitly in one of three local files. Switch between Salvage, Relay and Arena with the mode button.
+Choose a wing member on the left and click a part on the right to cycle options. Drag the preview to turn it and scroll to zoom. Spend up to 600 points on one to eight machines. Save explicitly in one of three local files. Use War Map to launch free battles.
 
 Try ceramic Bastions up front to absorb repeater volleys. Sun lances bypass ceramic plating. Talons bypass some armor and ignore cover at melee range. Thorn Communion melee units recover 12% of damage dealt. Overdrive reduces weapon cooldown by 26%.
 
@@ -44,10 +55,11 @@ From game/ run these commands with Godot on PATH.
     godot --headless -s tests/rigs.gd
     godot --headless -s tests/tactics.gd
     godot --headless -s tests/salvage.gd
+    godot --headless -s tests/war.gd
     godot -s tests/render.gd
 
 Linux Godot 4.7.2 with headless tests and software OpenGL screenshots. The last command requires a display and writes screenshots under user://. Check output for script errors. The scene test drives methods directly and uses user://qa-wings.cfg. Windows 4.8 import, physical input, sound quality and 1080p performance need testing.
 
-This early slice has one map, two playable houses and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. No commanders or campaign yet. The art remains stylized. Shadows are the only quality toggle.
+The campaign uses four obstacle layouts on one terrain set, two playable houses and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. The campaign follows a fixed sequence. Thorn armies outperformed Foundry armies in scripted tests. No separate commander system yet. The art remains stylized. Shadows are the only quality toggle.
 
 Equipment and stats live in scripts/forge.gd, simulation in arena.gd, procedural geometry in art.gd and rig.gd and scene control in front.gd. See CREDITS.md for the included third-party assets.

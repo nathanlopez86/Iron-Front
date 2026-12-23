@@ -20,6 +20,7 @@ func run():
 						assert(unit.arm.hit>F.weapon(row).hit)
 	var game=load("res://front.tscn").instantiate()
 	game.SAVE="user://salvage-test.cfg"
+	ConfigFile.new().save(game.SAVE)
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.ore=0
@@ -42,11 +43,12 @@ func run():
 		if a.winner>=0:
 			break
 	assert(game.ore>=2)
-	assert(game.ore==a.collected)
+	assert(game.ore==a.collected+(game.report.alloy if a.winner>=0 else 0))
 	var earned=game.ore
 	game.forge()
 	game.upgrade(0)
 	assert(game.ore==earned-2)
+	game.ore=2
 	game.upgrade(0)
 	assert(game.ranks[3][0]==1)
 	var cfg=ConfigFile.new()

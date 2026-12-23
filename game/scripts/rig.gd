@@ -42,82 +42,33 @@ func assemble(factory,row):
 	glow=art.FIRE if frame in [2,3] else art.ICE
 	paint=[art.BONE,Color("534f48"),Color("6e2024"),Color("472435"),Color("54657b")][frame]
 	var width=[0.53,0.79,0.45,0.69,0.71][frame]
-	piece(Vector3.ZERO,Vector3(width*1.75,0.58,1.08),art.DARK,1)
-	match frame:
-		0:
-			piece(Vector3(0,0.18,-0.16),Vector3(0.75,0.49,1.12),paint,0,Vector3(-0.31,0,0))
-			piece(Vector3(0,0.5,-0.42),Vector3(0.46,0.33,0.61),art.STEEL)
-			piece(Vector3(0,0.52,-0.74),Vector3(0.43,0.095,0.05),glow)
-		1:
-			piece(Vector3(0,0.22,0),Vector3(1.64,0.68,1.68),art.STEEL)
-			piece(Vector3(0,0.64,0),Vector3(1.24,0.32,1.24),paint,1)
-			piece(Vector3(0,0.81,0),Vector3(0.43,0.44,0.43),glow,3)
-			piece(Vector3(0,0.28,-0.86),Vector3(0.62,0.05,0.08),glow)
-		2:
-			piece(Vector3(0,0.12,0.51),Vector3(0.93,1.89,0.78),paint,2,Vector3(1.02,0,0))
-			for i in 4:
-				piece(Vector3(0,0.31+i*0.12,i*0.27),Vector3(0.29,0.74,0.29),art.BONE,2,Vector3(0.64,0,0))
-		3:
-			piece(Vector3.ZERO,Vector3(0.85,1.78,0.85),glow,2,Vector3(PI,0,0))
-			for i in 9:
-				var a=i*TAU/9
-				var petal=piece(Vector3(sin(a),0.48,cos(a))*0.71,Vector3(0.65,1.86,0.55),paint,2)
-				petal.rotation=Vector3(0.69,a,0)
-				wings.append(petal)
-		4:
-			for i in 2:
-				var ring=piece(Vector3(0,0.28,0.28),Vector3.ONE*(1.05-i*0.24),paint if i==0 else glow,3,Vector3(1.15,0,0))
-				wings.append(ring)
-			piece(Vector3(0,-0.31,0),Vector3(0.68,1.42,0.68),paint,2,Vector3(PI,0,0))
-	piece(Vector3(0,0,-0.55),Vector3(0.34,0.14,0.34),glow,1,Vector3(PI/2,0,0))
+	var core=[preload("../assets/templar.glb"),preload("../assets/siege.glb"),preload("../assets/devourer.glb"),preload("../assets/oracle.glb"),preload("../assets/templar.glb")][frame].instantiate()
+	hull.add_child(core)
+	core.scale=Vector3.ONE*[0.87,1.04,0.86,0.95,0.71][frame]
+	if frame==4:
+		for i in 2:
+			var ring=piece(Vector3(0,0.42,0.31),Vector3.ONE*(1.13-i*0.19),Color("a78554") if i==0 else art.STEEL,3,Vector3(1.15,0,0))
+			wings.append(ring)
+		piece(Vector3(0,-0.37,0),Vector3(0.76,1.36,0.76),paint,5,Vector3(PI,0,0))
 	for s in [-1,1]:
-		if frame==1:
-			for n in 3:
-				piece(Vector3(s*(0.52+0.15*n),0.68,0.33),Vector3(0.12,0.68+n*0.13,0.13),art.STEEL,1)
-				piece(Vector3(s*(0.52+0.15*n),1.02+n*0.065,0.33),Vector3(0.16,0.045,0.16),Color("b79052"),1)
-			piece(Vector3(s*0.77,0.33,-0.29),Vector3(0.62,0.53,1.13),art.STEEL,6)
 		if frame==0:
-			for j in 2:
-				piece(Vector3(s*(0.82-j*0.25),0.4,0.53),Vector3(0.29,1.83-j*0.32,0.53),paint,2,Vector3(0.87,0,-0.88*s))
-		if frame==1:
 			for j in 3:
-				piece(Vector3(s*0.59,0.67,0.28*j),Vector3(0.21,0.54,0.22),art.DARK,1)
+				piece(Vector3(s*(0.66+j*0.14),0.6-j*0.19,0.53),Vector3(0.22,1.67-j*0.16,0.42),paint if j==0 else art.STEEL,5,Vector3(0.88,0,-0.85*s))
 		if frame==4:
-			piece(Vector3(s*1.04,0,0),Vector3(0.62,1.53,0.41),paint,2,Vector3(0,0,-s*1.41))
-		if frame==1:
-			for i in 4:
-				piece(Vector3(s*(0.29+i*0.12),0.05,-0.86),Vector3(0.06,0.21,0.06),art.DARK)
-			piece(Vector3(s*0.96,0.26,0.3),Vector3(0.17,0.49,0.96),art.STEEL)
-			piece(Vector3(s*0.96,0.52,0.3),Vector3(0.09,0.03,0.78),glow)
-		if frame==0:
-			piece(Vector3(s*0.5,0.4,0.21),Vector3(0.28,0.21,0.91),art.STEEL,0,Vector3(0.3,0,0))
-			piece(Vector3(s*0.35,0.66,-0.19),Vector3(0.1,0.61,0.13),art.GOLD,2,Vector3(0.54,0,-s*0.26))
-		if frame==4:
-			for i in 3:
-				piece(Vector3(s*(0.99+i*0.23),-0.2,0.13),Vector3(0.23,1.35-i*0.27,0.23),paint,2,Vector3(2.43,0,-0.33*s))
-		if frame in [0,1,4]:
-			var brass=Color("c1995e")
-			var x=width*s
-			var z=0.43
-			piece(Vector3(x,0.27,z),Vector3(0.4,0.93,0.44),art.STEEL,8)
-			for i in 3:
-				piece(Vector3(x,0.6+i*0.08,z),Vector3(0.41,0.03,0.41),brass,1)
-			if frame==1:
-				piece(Vector3(s*0.24,0.53,-0.66),Vector3(0.48,0.34,0.51),paint,4,Vector3(-0.27,0,0))
-				for j in 5:
-					piece(Vector3(s*(0.16+j*0.123),0.46,-0.905),Vector3(0.074,0.072,0.066),brass,1,Vector3(PI/2,0,0))
-				piece(Vector3(s*0.35,0.04,-0.93),Vector3(0.77,0.083,0.094),brass,4,Vector3(0,0,s*0.38))
-				piece(Vector3(s*0.54,0.27,-0.89),Vector3(0.14,0.32,0.06),paint,4,Vector3(0,0,s*0.38))
-		else:
 			for j in 5:
-				piece(Vector3(s*(0.36-j*0.038),0.19-j*0.04,0.18*j-0.32),Vector3(0.14,0.94,0.25),Color("ad9871"),5,Vector3(0.32,0,-s*0.48))
+				piece(Vector3(s*(0.73+j*0.15),0.15-j*0.11,0.12),Vector3(0.19,1.68-j*0.12,0.33),Color("967047") if j%2==0 else art.STEEL,5,Vector3(1.92,0,-1.02*s))
+		if frame==3:
+			for j in 5:
+				var a=j*0.57*s
+				var petal=piece(Vector3(sin(a),0.14,cos(a))*0.76,Vector3(0.27,1.64,0.33),paint,5,Vector3(0.85,a,0))
+				wings.append(petal)
 		if row.size()>4 and row[4]>0:
 			var module=row[4]
 			for n in (module-1)%3+1:
 				piece(Vector3(s*(0.35+n*0.12),0.64,0.66),Vector3(0.11,0.94-n*0.12,0.15),art.GOLD if module<=3 else glow,2,Vector3(0.52,0,-s*0.27))
 		if row[2] and frame in [2,3]:
 			for i in 3:
-				piece(Vector3(s*width,0.23+i*0.1,i*0.21),Vector3(0.68,1.46,0.46),paint,5,Vector3(1.18,0,-s*0.26))
+				piece(Vector3(s*width,0.23+i*0.1,i*0.21),Vector3(0.39,1.12,0.26),paint,5,Vector3(1.18,0,-s*0.26))
 		elif row[2]:
 			piece(Vector3(s*width,0.33,-0.13),Vector3(0.51,0.61,1.26),paint,0,Vector3(-0.18,0,-s*0.19))
 			piece(Vector3(s*width,0.64,-0.16),Vector3(0.12,0.055,1.05),art.BONE,0,Vector3(-0.18,0,-s*0.19))
@@ -125,16 +76,16 @@ func assemble(factory,row):
 			piece(Vector3(s*0.34,0.55,0.56),Vector3(0.21,1.5,0.22),art.GOLD,2,Vector3(0.32,0,-s*0.28))
 		var pivot=Node3D.new()
 		hull.add_child(pivot)
-		pivot.position=Vector3(s*width,-0.03,-0.37)
+		pivot.position=Vector3(s*(width+0.18),-0.17,-0.37)
 		guns.append(pivot)
 		if frame in [2,3]:
 			for i in 3:
 				piece(Vector3(0,0,-0.15*i),Vector3(0.51-i*0.05,0.42,0.51-i*0.05),paint,5,Vector3(-1.57,0,0),pivot)
 			for i in [-1,1]:
 				var length=[1.17,1.96,1.72][weapon]
-				piece(Vector3(i*0.14,0,-length*0.46),Vector3(0.27,length,0.34),art.BONE,5,Vector3(-1.57-weapon*0.18,i*0.17,s*0.26),pivot)
+				piece(Vector3(i*0.14,0,-length*0.46),Vector3(0.15,length,0.24),art.BONE,5,Vector3(-1.57-weapon*0.18,i*0.17,s*0.26),pivot)
 			if weapon!=2:
-				piece(Vector3(0,0,-0.57),Vector3(0.46,0.64,0.46),glow,5,Vector3(-PI/2,0,0),pivot)
+				piece(Vector3(0,0,-0.57),Vector3(0.32,0.55,0.32),Color("82242a"),5,Vector3(-PI/2,0,0),pivot)
 		else:
 			piece(Vector3.ZERO,Vector3(0.42,0.42,0.64),paint,1,Vector3(PI/2,0,0),pivot)
 			match weapon:

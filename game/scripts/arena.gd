@@ -2,6 +2,8 @@ extends RefCounted
 
 const Forge = preload("forge.gd")
 const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vector2i(0,7),Vector2i(0,-7)]
+var obstacles=ROCKS
+var mission_id=-1
 var grid = AStarGrid2D.new()
 var troops = []
 var shots = []
@@ -49,7 +51,7 @@ func tactics(dt):
 			if u.team==1 and u.hp>0:
 				u.goal=center
 	if elapsed>=next_barrage:
-		next_barrage+=10
+		next_barrage+=6 if mission_id==3 else 10
 		var best=-1
 		var mark=Vector2.ZERO
 		for u in troops:
@@ -81,6 +83,10 @@ func tactics(dt):
 		u.boost=maxf(0,u.boost-dt)
 		if u.hp<=0:
 			continue
+		if u.relic==4:
+			for ally in troops:
+				if ally.team==u.team and ally!=u and ally.hp>0 and ally.pos.distance_to(u.pos)<5.0:
+					ally.hp=minf(ally.max_hp,ally.hp+dt*2)
 		if u.mod==6:
 			var patient=null
 			for ally in troops:
@@ -98,7 +104,15 @@ func tactics(dt):
 			u.hp=minf(u.max_hp,u.hp+dt*0.8)
 
 
-func _init(rows, objective=true, wave=0, expedition=false, research={}):
+func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-1,cycle=0):
+	mission_id=mission
+	if mission in [1,4]:
+		obstacles=[Vector2i(-8,0),Vector2i(8,0),Vector2i(-2,5),Vector2i(2,-5),Vector2i(-9,-8),Vector2i(9,8)]
+	elif mission in [2,5]:
+		obstacles=[Vector2i(-3,-6),Vector2i(3,6),Vector2i(-3,6),Vector2i(3,-6),Vector2i(-7,0),Vector2i(7,0)]
+	elif mission==3:
+		obstacles=[Vector2i(-5,0),Vector2i(5,0),Vector2i(0,-5),Vector2i(0,5)]
+		next_barrage=4
 	salvage=expedition
 	if salvage:
 		for p in [Vector2(-10,-7),Vector2(-9,7),Vector2.ZERO,Vector2(8,-8),Vector2(10,7)]:
@@ -107,7 +121,7 @@ func _init(rows, objective=true, wave=0, expedition=false, research={}):
 	grid.region = Rect2i(-17,-10,35,21)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	for rock in ROCKS:
+	for rock in obstacles:
 		grid.fill_solid_region(Rect2i(rock-Vector2i.ONE,Vector2i(3,3)))
 	var foes = [[3,2,1,0],[2,2,0,1],[2,0,0,0],[3,1,0,0],[2,2,0,0]]
 	if wave>0:
@@ -119,6 +133,29 @@ func _init(rows, objective=true, wave=0, expedition=false, research={}):
 		for i in army.size():
 			var rank=research.get(army[i][0],[0,0,0]) if team==0 else [0,0,0]
 			troops.append(Forge.build(army[i],team,Vector2(14*(2*team-1),2.5*(i-(army.size()-1)*0.5)),rank))
+
+	if mission>=0:
+		var enemy_index=0
+		for u in troops:
+			if not u.team:
+				continue
+			u.max_hp+=mini(70,cycle*12)
+			if mission==1:
+				u.delay/=1.15
+			if mission==2:
+				u.block+=3
+			if mission==4:
+				u.speed*=1.4
+				u.delay*=0.9
+			if mission==5:
+				if enemy_index==0:
+					u.max_hp+=230
+					u.arm.hit*=1.4
+					u.warden=true
+				if enemy_index==1:
+					u.relic=4
+			u.hp=float(u.max_hp)
+			enemy_index+=1
 
 func free_cell(point):
 	var p = Vector2i(point.round()).clamp(Vector2i(-17,-10),Vector2i(17,10))
@@ -155,7 +192,7 @@ func tick(dt):
 		if u.hp<=0:
 			continue
 		u.cover=false
-		for rock in ROCKS:
+		for rock in obstacles:
 			if u.pos.distance_to(Vector2(rock))<3.2:
 				u.cover=true
 		var target=u.focus
@@ -168,6 +205,8 @@ func tick(dt):
 				if v.team==u.team or v.hp<=0:
 					continue
 				var priority=u.pos.distance_to(v.pos)
+				if u.stance==1 and priority<=u.arm.reach:
+					priority=-100+v.hp/v.max_hp
 				if u.team==1 and priority<=u.arm.reach:
 					priority-=5*(1-v.hp/v.max_hp)
 				if priority<best:
@@ -182,6 +221,10 @@ func tick(dt):
 			if u.pos.distance_to(u.goal)<0.1:
 				u.pos=u.goal
 				u.goal=null
+		elif u.stance==3 and not u.hold and u.focus==null and advance_objective(u,dt):
+			continue
+		elif u.stance==2 and not u.hold and u.focus==null and u.cooldown>0 and u.arm.reach>4 and dist<u.arm.reach*0.62:
+			walk(u,u.pos+(u.pos-target.pos).normalized()*2.1,dt)
 		elif dist<=u.arm.reach:
 			if u.cooldown<=0:
 				u.cooldown=u.delay
@@ -203,7 +246,20 @@ func tick(dt):
 						u.hp=minf(u.max_hp,u.hp+damage*0.18)
 					elif u.team==0:
 						energy=minf(100,energy+damage*0.24)
+				if 0 in u.traits and target.hp<target.max_hp*0.5:
+					damage*=1+0.35*u.traits.count(0)
+				if 5 in target.traits and target.hp<target.max_hp*0.5:
+					damage*=pow(0.65,target.traits.count(5))
+				if 3 in u.traits:
+					u.hp=minf(u.max_hp,u.hp+damage*0.18*u.traits.count(3))
+				if u.relic==5:
+					for v in troops:
+						if v.team!=u.team and v!=target and v.hp>0 and v.pos.distance_to(target.pos)<3:
+							v.hp-=damage*0.30
+				u.dealt+=minf(damage,target.hp)
 				target.hp-=damage
+				if target.hp<=0:
+					u.kills+=1
 				if Forge.organic(u.row):
 					if u.row[1]==0:
 						target.venom=2.5
@@ -215,6 +271,8 @@ func tick(dt):
 					u.hp=min(u.max_hp,u.hp+damage*0.12)
 				shots.append([u,target])
 		elif not u.hold:
+			if u.stance==3 and u.focus==null and holding_objective(u):
+				continue
 			if relay and u.focus==null and u.pos.distance_to(center)>3 and dist>6:
 				walk(u,center,dt)
 			else:
@@ -270,3 +328,38 @@ func separate(dt):
 				var pos=unit.pos+(push if unit==u else -push)
 				if unit.goal==null and not unit.hold and absf(pos.x)<=17 and absf(pos.y)<=10 and free_cell(pos)!=null:
 					unit.pos=pos
+
+func advance_objective(u,dt):
+	if relay and u.pos.distance_to(center)>2.4:
+		walk(u,center,dt)
+		return true
+	if not salvage:
+		return false
+	var nearest=null
+	var best=INF
+	for d in deposits:
+		if d.done:
+			continue
+		var distance=u.pos.distance_to(d.pos)
+		if distance<2.35:
+			return false
+		var contested=false
+		for v in troops:
+			if v.hp>0 and v.team!=u.team and v.pos.distance_to(d.pos)<=2.6:
+				contested=true
+				break
+		if not contested and distance<best:
+			best=distance
+			nearest=d.pos
+	if nearest==null:
+		return false
+	walk(u,nearest,dt)
+	return true
+
+func holding_objective(u):
+	if relay:
+		return u.pos.distance_to(center)<=2.4
+	for d in deposits:
+		if not d.done and u.pos.distance_to(d.pos)<2.35:
+			return true
+	return false
