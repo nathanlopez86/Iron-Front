@@ -2,6 +2,8 @@ extends Node3D
 const Career=preload("career.gd")
 const Rift=preload("expedition.gd")
 var rift=Rift.new()
+const March=preload("marches.gd")
+var march=March.new()
 var radar
 var intel
 var intel_text
@@ -142,6 +144,7 @@ func _ready():
 	ore=config.get_value("career","ore",2)
 	ranks=config.get_value("career","ranks",{})
 	rift.read(config)
+	march.read(config)
 	wave=config.get_value("career","wins",0)
 	forge()
 
@@ -178,6 +181,7 @@ func button(x,y,w,title,action,active=false):
 	return b
 
 func forge(note=""):
+	march.active=-1
 	if rift.active:
 		if not staging:
 			rift.settle([],false)
@@ -245,6 +249,7 @@ func forge(note=""):
 	var rank=ranks.get(row[0],[0,0,0])
 	var u=F.build(row,0,Vector2.ZERO,rank)
 	war.apply_to(u,pilot(slot))
+	march.adjust(u,F.house(row))
 	insignia(preview,u)
 	label_at(1072,469,"Hull   %d       Block   %d       Speed   %.1f\nRange   %.1f     Pierce   %d    DPS   %.1f"%[u.hp,u.block,u.speed,u.arm.reach,u.arm.pierce,0.25*u.arm.hit/u.delay],17)
 	label_at(438,574,"PERMANENT    /    %s      •      %d ALLOY"%[F.FRAMES[row[0]].name.to_upper(),ore],16,Art.GOLD)
@@ -267,7 +272,8 @@ func forge(note=""):
 	label_at(441,743,ROLES[row[0]],16,Art.BONE)
 	var pending=war.points(pilot(slot))
 	button(1072,538,320,"VETERANS    /    Points   %d"%pending,workshop,true)
-	button(1072,593,320,"WAR MAP    /    Try Dominion",map_page,true)
+	button(1072,593,152,"WAR MAP",map_page,true)
+	button(1232,593,160,"MARCHES  %02d"%(march.serial+1),march_page,true).tooltip_text="Conquer territories and unlock permanent tactics"
 	label_at(1072,651,"Win    Alloy +%d    Cores +%d    XP +30"%payout(),16,Art.GOLD)
 	button(1072,691,320,"DEPLOY WING    →" if total<=600 else "OVER BUDGET",prepare,true).disabled=total>600
 	button(1072,748,320,"RIFT    /    "+("Resume or extract" if rift.depth else "Three battles"),rift_page,rift.depth>0)
@@ -341,7 +347,7 @@ func deploy(planning=false):
 	site_models.clear()
 	allies.clear()
 	persist()
-	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode==3,court_enemy and mission<0)
+	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode==3,court_enemy and mission<0,march.sites[march.active].foe if march.active>=0 else -1,march.terrain() if march.active>=0 else null)
 	for i in rows.size():
 		war.apply_to(sim.troops[i],pilot(i))
 	war.apply_charter(sim)
@@ -350,6 +356,7 @@ func deploy(planning=false):
 		for unit in sim.troops:
 			if not unit.team:
 				unit.arm.pierce+=3
+	march.outfit(sim,F.house(rows[0]))
 	if rift.active:
 		rift.outfit(sim)
 	for d in sim.deposits:
@@ -421,7 +428,7 @@ func deploy(planning=false):
 	warning=label_at(33,55,"",17,Art.GOLD)
 	reward=label_at(948,56,"",16,Art.BONE)
 	button(1260,6,153,"Leave   [Esc]" if rift.active else "Forge   [Esc]",leave_field)
-	if rift.active and rift.depth==2:
+	if (rift.active and rift.depth==2) or sim.regicide:
 		shade(492,100,456,49)
 		boss_info=label_at(505,104,"",16,Art.GOLD)
 		boss_meter=shade(505,135,430,5)
@@ -472,10 +479,12 @@ func select_all():
 
 func refresh():
 	radar.queue_redraw()
-	if rift.active and rift.depth==2:
+	if (rift.active and rift.depth==2) or sim.regicide:
 		var boss=sim.troops[rows.size()]
 		var ratio=maxf(0,boss.hp/boss.max_hp)
 		boss_info.text="WARDEN     %d%%     /     "%ceili(100*ratio)+("Destroyed" if ratio==0 else ("Enraged" if rift.enraged else "Mass strike at 50%"))
+		if sim.regicide:
+			boss_info.text="WARDEN   %d%%   /   "%ceili(100*ratio)+("Escort shield   −50% weapon hits" if sim.shielded() else "Kill to win")
 		boss_meter.size.x=430*ratio
 	for u in sim.troops:
 		u.ring.visible=u in selected
@@ -817,7 +826,7 @@ func inspect_enemy(mouse):
 		advice="Restores nearby allies. Focus fire here."
 	if target.get("warden",false):
 		nameplate+="   /   WARDEN"
-		advice="Stay spread out against artillery."
+		advice="Kill escorts to break the shield." if sim.shielded() else "Focus the Warden."
 		if sim.troops.any(func(v):return v.team and v.hp>0 and v.relic==4):
 			advice="Kill the healer or draw the Warden away."
 	var effects=[]
@@ -867,6 +876,7 @@ func switch_house():
 	forge()
 
 func persist():
+	march.write(config)
 	rift.write(config)
 	if rift.active and not staging:
 		config.set_value("rift","depth",0)
@@ -924,6 +934,7 @@ func comparison(row,index):
 		candidate[index]=options[i] if index==0 else i
 		var u=F.build(candidate,0,Vector2.ZERO,ranks.get(candidate[0],[0,0,0]))
 		war.apply_to(u,pilot(slot))
+		march.adjust(u,F.house(row))
 		var names=[F.FRAMES[candidate[0]].name,u.arm.name,["Hide","Osteoderm"][candidate[2]] if bio else F.SHELLS[candidate[2]].name,["Dormant","Frenzy"][candidate[3]] if bio else F.CORES[candidate[3]].name,(F.MUTATIONS if bio else F.MODULES)[candidate[4]]]
 		if candidate[0]>=5:
 			names=F.regalia(candidate)
@@ -938,11 +949,15 @@ func toggle_light():
 	forge()
 
 func mission_name():
+	if march.active>=0:
+		return March.SITES[march.active]
 	if rift.active:
 		return Rift.TITLES[rift.depth]
 	return Career.MISSIONS[mission][0] if mission>=0 else ["Salvage","Relay","Elimination","Dominion"][mode]
 
 func payout():
+	if march.active>=0:
+		return march.prize(march.active).slice(0,2)
 	if rift.active:
 		return [2,1]
 	return [Career.MISSIONS[mission][3],Career.MISSIONS[mission][4]] if mission>=0 else [2,1]
@@ -1006,6 +1021,7 @@ func workshop():
 	label_at(54,754,Career.HINTS[behavior],14,Art.ICE)
 	var kit=F.build(rows[slot],0,Vector2.ZERO,ranks.get(rows[slot][0],[0,0,0]))
 	war.apply_to(kit,id)
+	march.adjust(kit,F.house(rows[0]))
 	label_at(363,739,"HULL   %d      ARMOR   %d      SPEED   %.1f      REACH   %.1f      BASE DPS    %.1f"%[kit.max_hp,kit.block,kit.speed,kit.arm.reach,kit.arm.hit*0.25/kit.delay],18,Art.ICE)
 
 func swap_crew():
@@ -1120,6 +1136,8 @@ func finish_sortie():
 		return
 	var win=sim.winner==0
 	var expedition=rift.active
+	var site=march.active
+	var spoils=[]
 	var result=war.resolve(sim.troops,win,-1 if expedition else mission,paid)
 	if win:
 		wave+=1
@@ -1129,9 +1147,17 @@ func finish_sortie():
 	if achieved:
 		result.cores+=1
 		war.shards+=1
-		war.medals[key]=war.medals.get(key,0)|(1<<bid)
+		if site<0:
+			war.medals[key]=war.medals.get(key,0)|(1<<bid)
 	if win:
 		war.records[key]=minf(war.records.get(key,INF),sim.elapsed)
+	if site>=0:
+		spoils=march.settle(win,F.house(rows[0]),achieved)
+		if win:
+			result.alloy+=spoils[0]-2
+			result.cores+=spoils[1]-1
+			war.shards+=spoils[1]-1
+		restore_mode()
 	if expedition:
 		var extra=rift.settle(sim.troops,win)
 		result.alloy+=extra[0]
@@ -1167,7 +1193,12 @@ func finish_sortie():
 		label_at(290,y,str(rec[3]),21)
 		label_at(509,y,"+%d XP"%rec[1],21)
 		label_at(755,y,"Lv. %d   %s"%[war.level(rec[0]),"  +1 SKILL POINT" if rec[2] else ""],19,Art.GOLD if rec[2] else Art.BONE)
-	if expedition:
+	if site>=0:
+		var summary="Defenders held. Your territories are safe. Refit or attack another route."
+		if win:
+			summary=("Capital fallen   /   New front in "+march.region if site==6 else key+" secured")+"    •    +%d seals    /    %d available"%[spoils[2],march.seals]
+		label_at(55,653,summary,19,Art.GOLD)
+	elif expedition:
 		var summary="Rift lost. Regular rewards and XP secured."
 		if win:
 			summary="+13 alloy and 6 cores included   •   Riftbreaker available in Honors"
@@ -1184,7 +1215,9 @@ func finish_sortie():
 	button(55,710,300,"Spend XP and cores",workshop,true)
 	button(376,710,300,"Review war map",map_page)
 	button(697,710,300,"Upgrade chassis",forge)
-	if expedition:
+	if site>=0:
+		button(1020,710,350,"MARCHES    /    Return to front",march_page,true)
+	elif expedition:
 		button(1020,710,350,"RIFT    /    Continue or extract" if rift.depth else "New expedition",rift_page,true)
 	else:
 		button(1020,710,350,"Next operation" if result.advance else "Redeploy",prepare,true)
@@ -1223,6 +1256,11 @@ func setup_planning():
 		for z in range(-9,10,2):
 			art.part(stage_objects,Vector3(x,0.04,z),Vector3(0.1,0.04,0.1),Art.ICE)
 	art.part(stage_objects,Vector3(-9.55,0.03,0),Vector3(0.055,0.06,20),Art.ICE)
+	if march.active>=0:
+		var item=March.SUPPORT[march.support]
+		var support_button=button(677,6,311,"%s   /   %d seals   ⇄"%[item[0],item[1]],cycle_support,march.support>0)
+		support_button.tooltip_text=item[2]+"   •   Balance   %d"%march.seals
+		field_marks.append(support_button)
 	field_marks.append(button(1002,6,246,"START BATTLE    [Enter]",start_combat,true))
 	for j in 3:
 		var challenge=button(25+j*247,718,235,Cmd.BIDS[j],choose_bid.bind(j),bid==j)
@@ -1233,6 +1271,18 @@ func setup_planning():
 	field_marks.append(button(1168,718,220,"Defensive line",preset.bind(2)))
 	info=label_at(29,773,"",16,Art.GOLD)
 	field_marks.append(info)
+
+func cycle_support():
+	if not staging or march.active<0:
+		return
+	for step in March.SUPPORT.size():
+		march.support=(march.support+1)%March.SUPPORT.size()
+		if march.support==1 and sim.next_barrage==INF:
+			continue
+		if March.SUPPORT[march.support][1]<=march.seals:
+			break
+	choose_bid(bid)
+	warning.text=March.SUPPORT[march.support][2] if march.seals>=2 else "Win territories to earn seals. Support costs 2 or 3 seals."
 
 func choose_bid(j):
 	bid=j
@@ -1280,6 +1330,9 @@ func start_combat():
 	if not staging:
 		return
 	staging=false
+	if march.active>=0:
+		march.requisition(sim)
+		persist()
 	if rift.active:
 		persist()
 	stage_objects.queue_free()
@@ -1288,7 +1341,7 @@ func start_combat():
 		item.queue_free()
 	field_marks.clear()
 	battle_controls()
-	sim.command.announce("Signal received   /   "+Career.GOALS[mode])
+	sim.command.announce("Kill the Warden before time runs out" if sim.regicide else "Signal received   /   "+Career.GOALS[mode])
 	cue(SHIELD)
 	refresh()
 
@@ -1376,13 +1429,17 @@ func refresh_command():
 		site_models[j][1].text=Cmd.TITLES[j]+"   "+("CONTESTED" if site.pressure==2 else "%d%%"%roundi(absf(site.control)*100))
 	range_ring.visible=false
 	if staging:
-		status.text="DEPLOYMENT    /    "+mission_name().to_upper()+"    /    "+Career.GOALS[mode]
+		status.text="DEPLOYMENT    /    "+mission_name().to_upper()+"    /    "+("Kill the Warden" if sim.regicide else Career.GOALS[mode])
 		warning.text="Hover enemies for range and counters. Right click in the blue zone to reposition. Enter to engage."
 		reward.text="Victory    +%d alloy    +%d cores"%payout()
 		if rift.active:
 			reward.text="RIFT   /   Starting puts the bonus haul at risk"
 		var earned=(war.medals.get(mission_name(),0)&(1<<bid))!=0
 		info.text="BONUS   +1 CORE    /    "+Cmd.TERMS[bid]+("    •    Medal already earned" if earned else "    •    New medal available")
+		if march.active>=0:
+			info.text="BONUS    +1 CORE AND +1 SEAL    /    "+Cmd.TERMS[bid]
+			reward.text+="   +%d seals"%march.prize(march.active)[2]
+			warning.text=March.CONDITIONS[march.sites[march.active].rule] if not sim.regicide else "Kill the Warden within 180s. Escort kills are optional."
 		if c.ttl>0:
 			warning.text=c.message
 		if bid==1:
@@ -1398,7 +1455,7 @@ func refresh_command():
 		if warning.text.is_empty():
 			warning.text="Hold the circles. 1 pt per second each. Reinforcements after 9s."
 	if not sim.conquest:
-		status.text="%03ds     "%maxi(0,ceili(180-sim.elapsed))+("RELAY    %.1f  /  %.1f"%sim.score if relay else ("CACHES    %d / 3"%sim.collected if sim.salvage else "ELIMINATION"))+"    •    %d selected"%selected.size()
+		status.text="%03ds     "%maxi(0,ceili(180-sim.elapsed))+("RELAY    %.1f  /  %.1f"%sim.score if relay else ("CACHES    %d / 3"%sim.collected if sim.salvage else ("REGICIDE" if sim.regicide else "ELIMINATION")))+"    •    %d selected"%selected.size()
 	if paused:
 		status.text="PAUSED    "+status.text
 	reward.text="BONUS    "+[("Keep everyone alive" if allies.all(func(u):return u.hp>0 and u.losses==0) else "Casualty suffered"),"Combo hits   %d / 6"%c.combo_count(sim),"Blitz   %.1f s left"%maxf(0,35-sim.elapsed)][bid]
@@ -1535,3 +1592,106 @@ func cash_out():
 	war.shards+=haul[1]
 	persist()
 	forge("Banked   +%d alloy   +%d cores"%haul)
+
+func march_page():
+	if sim!=null:
+		forge()
+	overlay("THE MARCHES    /    %02d"%(march.serial+1),"march")
+	label_at(55,101,march.region.to_upper(),24,Art.GOLD)
+	label_at(55,145,"Take both sites on a route to cut a supply line. One cut opens the Citadel.",18)
+	label_at(55,195,"01    /    OUTPOSTS",15,Art.ICE)
+	label_at(395,195,"02    /    SUPPLY LINES",15,Art.ICE)
+	label_at(737,195,"03    /    CAPITAL",15,Art.ICE)
+	for lane in 3:
+		var y=230+133*lane
+		var cut=march.taken(lane*2+1)
+		shade(55,y+42,635,3).color=Art.ICE if march.taken(lane*2) else Art.STEEL
+		shade(687,y+42,26,3).color=Art.ICE if cut else Art.STEEL
+		shade(711,min(y+42,405),3,abs(y+42-405)+3).color=Art.ICE if cut else Art.STEEL
+		for j in 2:
+			var id=lane*2+j
+			var x=55+340*j
+			var site=march.sites[id]
+			var taken=march.taken(id)
+			var available=march.open(id)
+			shade(x,y,294,89).color=Color("153237") if taken else Color("111920")
+			var title=March.SITES[id]+("    /    Held" if taken else ("    /    Locked" if not available else ""))
+			button(x,y,294,title,inspect_site.bind(id),march.selected==id)
+			label_at(x+12,y+54,March.MODES[site.mode]+"   •   "+F.HOUSES[site.foe],15,Art.ICE if taken else Art.BONE)
+		label_at(395,y+94,("CUT    /    " if cut else "Stops    /    ")+March.DEFENSES[lane],15,Art.ICE if cut else Art.GOLD)
+	shade(711,405,28,3).color=Art.STEEL
+	button(737,383,174,"Citadel" if march.open(6) else "Citadel   /   Locked",inspect_site.bind(6),march.selected==6)
+	label_at(740,436,"%d / 3 lines cut"%march.cuts(),16,Art.ICE)
+	shade(938,108,449,548).color=Color("12191ffb")
+	var i=march.selected
+	var pick=march.sites[i]
+	label_at(967,129,"TARGET    /    "+March.SITES[i].to_upper(),23,Art.GOLD)
+	label_at(967,180,F.HOUSES[pick.foe]+"    •    "+March.MODES[pick.mode],18,Art.ICE)
+	if i==6:
+		label_at(967,226,"Kill the Warden within 180 seconds.",18)
+		for lane in 3:
+			var cut=march.taken(lane*2+1)
+			label_at(967,274+lane*32,("Offline" if cut else "Active")+"    /    "+March.DEFENSES[lane],16,Art.ICE if cut else Art.FIRE)
+		label_at(967,367,"Live escorts halve weapon hits and return in 12s." if not march.taken(3) else "Escorts cannot shield or reinforce.",15,Art.BONE)
+		label_at(967,400,"+4 seals per active defense. Victory starts\na new region and closes this one.",16)
+	else:
+		label_at(967,226,Career.GOALS[pick.mode],19)
+		label_at(967,274,March.CONDITIONS[pick.rule],17,Art.FIRE)
+		var tip=["Use piercing weapons or a strike.","Hold your ground and cover the flanks.","Split your wing. Watch for red circles.","Save charge for your first engagement.","Expose targets and focus fire.","Use a barrier to survive the first rush."]
+		label_at(967,310,tip[pick.rule],16)
+		if i==3:
+			label_at(967,346,"Escorts halve hits on the Warden and respawn.",15)
+		label_at(967,388,("Capture to unlock "+March.SITES[i+1] if i%2==0 else "Cuts    /    "+March.DEFENSES[i>>1]) if not march.taken(i) else "Territory secured.",17,Art.ICE)
+	var loot=march.prize(i)
+	label_at(967,475,"VICTORY    /    %d alloy    %d cores    %d seals"%loot,17,Art.GOLD)
+	label_at(967,514,"Complete your bonus for +1 core and +1 seal.",16)
+	var ready=march.open(i) and F.valid(rows)
+	var action="Plan assault    →" if ready else ("Already held" if march.taken(i) else ("Refit wing first" if march.open(i) else "Route locked"))
+	button(967,579,389,action,enter_march,true).disabled=not ready
+	label_at(55,670,"CAPITALS    /    Foundry   %d      Thorn   %d      Court   %d"%march.crowns,17,Art.BONE)
+	label_at(544,670,"Most defenses beaten    %d / 2"%march.best,16,Art.GOLD)
+	var plan=march.equipped[F.house(rows[0])]
+	label_at(55,729,"Field manual    /    "+("No tactic equipped" if plan<0 else March.PLANS[plan][0]),18,Art.ICE)
+	button(532,714,379,"Refit    /    "+F.HOUSES[F.house(rows[0])],forge)
+	button(938,714,449,"FIELD MANUAL    /    %d seals"%march.seals,manual_page,true)
+
+func inspect_site(i):
+	march.selected=i
+	march_page()
+
+func enter_march():
+	if page!="march" or not march.open(march.selected) or not F.valid(rows):
+		return
+	home_mode=[mission,mode,relay]
+	march.support=0
+	march.active=march.selected
+	mission=-1
+	mode=2 if march.active==6 else march.sites[march.active].mode
+	relay=mode==1
+	prepare()
+
+func manual_page():
+	overlay("FIELD MANUAL    /    %d SEALS"%march.seals,"manual")
+	var house=F.house(rows[0])
+	label_at(55,108,"Unlock once for all factions. Equip one tactic per faction across all modes. Click again to unequip.",18)
+	label_at(55,153,"ACTIVE WING    /    "+F.HOUSES[house].to_upper(),18,Art.ICE)
+	for i in March.PLANS.size():
+		var x=55+(i%2)*676
+		var y=205+(i>>1)*151
+		var plan=March.PLANS[i]
+		var on=march.equipped[house]==i
+		var unlocked=march.owned & (1<<i)
+		shade(x,y,650,132).color=Color("123336") if on else Color("151b21")
+		label_at(x+20,y+18,plan[0],22,Art.GOLD if on else Art.BONE)
+		label_at(x+20,y+82,plan[1],17)
+		var action="Equipped" if on else ("Equip" if unlocked else "Buy & equip    /    %d seals"%plan[2])
+		button(x+382,y+14,247,action,toggle_plan.bind(i),on).disabled=not unlocked and march.seals<plan[2]
+	label_at(55,685,"Win Marches battles to earn seals. Defeat leaves your land and unlocked tactics intact.",17,Art.GOLD)
+	button(55,731,320,"Return to the Marches",march_page,true)
+
+func toggle_plan(i):
+	if page!="manual":
+		return
+	march.buy(F.house(rows[0]),i)
+	persist()
+	manual_page()

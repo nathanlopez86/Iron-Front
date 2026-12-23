@@ -1,7 +1,29 @@
-# Iron Front • Aurum Court
+# Iron Front • The Marches
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
+
+## The Marches
+
+Select **Marches** beside War Map in the Forge. Each new region draws six combinations of mission, opponent and battlefield condition. Each of the three factions holds two sites. Cover layouts vary on the existing terrain. Your profile saves the region, conquests and unlocks between fights. Refit or change factions freely. The original campaign and Rift keep their own progress.
+
+Choose one of three outposts. Select **Plan assault** and pick a bonus objective during deployment. Win an outpost to open its supply line. Take the second site on that route to disable one defense in the capital. A loss leaves conquered territory intact. There is no mid-battle save.
+
+| Route | Effect on the Citadel |
+|---|---|
+| Kilns → Plate mill | Removes four bonus armor from every defender |
+| Viaduct → Barracks | Stops escorts from returning after 12 seconds. Removes the Warden's 50% reduction to weapon damage while any escort lives |
+| Listening post → Gun pits | Silences the six-second artillery barrage |
+
+The Citadel opens after the first cut. **Regicide** ends when you kill the Warden, even if escorts survive. Keep at least one veteran alive and finish before the 180-second clock expires. Capturing the capital immediately closes the region. The next region rotates the ruling faction and gives enemies five more hull per region, capped at 40 bonus hull. The faction taking the capital earns the crown on your record.
+
+### Seals and the Field Manual
+
+Outposts pay one seal, supply lines two and capitals four plus four per active defense. The fastest route pays 12 seals at the Citadel itself. Marches bonus objectives award one extra core and one extra seal on victory. They do not add to the original 39 medals. Each victory also pays the listed alloy and cores, and your veterans earn normal XP.
+
+Use **Field Manual** to buy a permanent tactic. All three factions share purchases and each can equip one tactic independently, across all modes. Switch or remove tactics for free. Second wind helps fragile wings survive. Entrench rewards holding cover. Chain reaction damages enemies near direct kills. Aftershock rewards signature use. Blood price and Long watch trade hull or speed for specialized attacks.
+
+For a single Marches battle, cycle **No support** in deployment. The options depend on your balance and enemy defenses. Interceptors cancel the first two barrages for two seals. Siege shells raise the first two strikes from 39 to 65 base damage for two seals. Vanguard fills your reserve for three seals. Charges apply when combat starts, even if you retreat. No support is selected by default.
 
 ## Aurum Court
 
@@ -119,6 +141,9 @@ From game/ run these commands with Godot on PATH.
     godot --headless -s tests/war.gd
     godot --headless -s tests/agency.gd
     godot --headless -s tests/command.gd
+    godot --headless -s tests/marches.gd
+    godot --headless -s tests/manual.gd
+    godot --headless -s tests/siege.gd
     godot --headless -s tests/court.gd
     godot --headless -s tests/rift.gd
     godot --headless -s tests/expedition.gd

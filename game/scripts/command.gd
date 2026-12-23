@@ -135,7 +135,7 @@ func signature(arena,u,enemy_cast=false):
 				u.dealt+=minf(wound,v.hp)
 				v.hp-=wound
 				if v.hp<=0:
-					arena.direct_kill(u)
+					arena.direct_kill(u,v)
 			6:
 				v.stun=maxf(v.stun,1.5)
 				u.guard=maxf(u.guard,3)
@@ -144,6 +144,8 @@ func signature(arena,u,enemy_cast=false):
 	if enemy_cast:
 		announce("Court   /   Enemy used "+SKILLS[kind])
 		return true
+	if arena.plan==3:
+		u.boost=maxf(u.boost,3)
 	casts+=1
 	earn(12)
 	announce("%s   /   %d affected"%[SKILLS[kind],targets.size()])

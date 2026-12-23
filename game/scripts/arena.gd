@@ -4,6 +4,13 @@ const Forge = preload("forge.gd")
 const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vector2i(0,7),Vector2i(0,-7)]
 var command=preload("command.gd").new()
 var conquest=false
+var regicide=false
+var escort_return=false
+var court_ready=0.0
+var barrage_interval=10
+var plan=-1
+var intercepts=0
+var shells=0
 var obstacles=ROCKS.duplicate()
 var collapsed=[]
 var mission_id=-1
@@ -31,7 +38,10 @@ func cast(id,p,group):
 	if winner>=0 or energy<COST[id]:
 		return false
 	if id==1:
-		hazards.append({pos=p,time=1.25,team=0,radius=3.6})
+		hazards.append({pos=p,time=1.25,team=0,radius=3.6,power=65 if shells>0 else 39})
+		if shells>0:
+			shells-=1
+			command.announce("Siege shell fired   /   %d remaining"%shells)
 	else:
 		if group.is_empty():
 			return false
@@ -55,7 +65,7 @@ func tactics(dt):
 			if u.team==1 and u.hp>0:
 				u.goal=center
 	if elapsed>=next_barrage:
-		next_barrage+=6 if mission_id==3 else 10
+		next_barrage+=6 if mission_id==3 else barrage_interval
 		var best=-1
 		var mark=Vector2.ZERO
 		for u in troops:
@@ -68,14 +78,17 @@ func tactics(dt):
 			if nearby>best:
 				best=nearby
 				mark=u.pos
-		if best>0:
+		if intercepts>0:
+			intercepts-=1
+			command.announce("Barrage intercepted   /   %d remaining"%intercepts)
+		elif best>0:
 			hazards.append({pos=mark,time=2.65,team=1,radius=3.2})
 	for h in hazards.duplicate():
 		h.time-=dt
 		if h.time<=0:
 			for u in troops:
 				if u.hp>0 and u.team!=h.team and u.pos.distance_to(h.pos)<=h.radius:
-					var hit=(23 if h.team else 39)*(0.25 if u.guard>0 else 1.0)
+					var hit=(23 if h.team else h.get("power",39))*(0.25 if u.guard>0 else 1.0)
 					if h.team==0:
 						if u.stun>0:
 							hit*=1.5
@@ -127,7 +140,7 @@ func tactics(dt):
 			u.hp=minf(u.max_hp,u.hp+dt*0.8)
 
 
-func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-1,cycle=0,dominion=false,court_enemy=false):
+func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-1,cycle=0,dominion=false,court_enemy=false,army_override=-1,layout=null):
 	conquest=dominion
 	if conquest:
 		command.init_sites()
@@ -140,6 +153,8 @@ func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-
 	elif mission==3:
 		obstacles=[Vector2i(-5,0),Vector2i(5,0),Vector2i(0,-5),Vector2i(0,5)]
 		next_barrage=4
+	if layout!=null:
+		obstacles=layout.duplicate()
 	salvage=expedition
 	if salvage:
 		for p in [Vector2(-10,-7),Vector2(-9,7),Vector2.ZERO,Vector2(8,-8),Vector2(10,7)]:
@@ -159,6 +174,8 @@ func _init(rows, objective=true, wave=0, expedition=false, research={},mission=-
 		foes=Forge.DEFAULT
 	if court_enemy:
 		foes=Forge.COURT
+	if army_override>=0:
+		foes=[Forge.DEFAULT,Forge.BROOD,Forge.COURT][army_override]
 	for team in 2:
 		var army = [rows,foes][team]
 		for i in army.size():
@@ -219,7 +236,7 @@ func tick(dt):
 	if winner>=0:
 		return
 	elapsed+=dt
-	if conquest:
+	if conquest or escort_return:
 		reinforce(dt)
 	command.update(self,dt)
 	tactics(dt)
@@ -233,10 +250,20 @@ func tick(dt):
 		for rock in obstacles:
 			if u.pos.distance_to(Vector2(rock))<3.2:
 				u.cover=true
+		if not u.team:
+			if plan==0 and u.hp<u.max_hp*0.5 and not u.get("second_wind",false):
+				u.second_wind=true
+				u.venom=0
+				u.hp=minf(u.max_hp,u.hp+18)
+				command.effects.append([u.pos,4])
+				command.announce("Second wind   /   Hull restored")
+			if plan==1 and u.hold and u.cover:
+				u.hp=minf(u.max_hp,u.hp+dt*3)
 		if u.stun>0:
 			continue
-		if u.team and u.row[0]>=5 and u.reuse<=0:
-			command.signature(self,u,true)
+		if u.team and u.row[0]>=5 and u.reuse<=0 and elapsed>=court_ready and not (regicide and u.get("warden",false)):
+			if command.signature(self,u,true) and regicide:
+				court_ready=elapsed+4.0
 		var target=u.focus
 		var hunter=command.hunt(self,u)
 		if hunter!=null:
@@ -276,7 +303,8 @@ func tick(dt):
 		elif dist<=u.arm.reach:
 			if u.cooldown<=0:
 				u.cooldown=u.delay
-				var damage=max(2,u.arm.hit-max(0,target.block-u.arm.pierce))
+				var extra=5 if not u.team and plan==5 and dist>7 else 0
+				var damage=max(2,u.arm.hit-max(0,target.block-u.arm.pierce-extra))
 				if target.cover and dist>3:
 					damage*=0.65
 				if target.guard>0:
@@ -315,6 +343,10 @@ func tick(dt):
 					damage*=pow(0.65,target.traits.count(5))
 				if 3 in u.traits:
 					u.hp=minf(u.max_hp,u.hp+damage*0.18*u.traits.count(3))
+				if target.get("warden",false) and shielded():
+					damage*=0.5
+				if not u.team and plan==4 and u.row[1]==2:
+					u.hp=minf(u.max_hp,u.hp+minf(target.hp,damage)*0.3)
 				if u.relic==5:
 					for v in troops:
 						if v.team!=u.team and v!=target and v.hp>0 and v.pos.distance_to(target.pos)<3:
@@ -322,7 +354,7 @@ func tick(dt):
 				u.dealt+=minf(damage,target.hp)
 				target.hp-=damage
 				if target.hp<=0:
-					direct_kill(u)
+					direct_kill(u,target)
 				if Forge.organic(u.row):
 					if u.row[1]==0:
 						target.venom=2.5
@@ -368,6 +400,13 @@ func tick(dt):
 					command.earn(24)
 		if collected>=3:
 			winner=0
+	if regicide:
+		var lord=troops.filter(func(u):return u.get("warden",false))[0]
+		if lord.hp<=0:
+			winner=0 if alive[0]>0 else 2
+		elif alive[0]==0 or elapsed>=180:
+			winner=1
+		return
 	if not conquest and alive==[0,0]:
 		winner=2
 	if winner<0 and elapsed>=180:
@@ -432,10 +471,12 @@ func holding_objective(u):
 
 func reinforce(dt):
 	for u in troops:
+		if regicide and (not u.team or u.get("warden",false)):
+			continue
 		if u.hp>0:
 			continue
 		if u.return_time<0:
-			u.return_time=9.0
+			u.return_time=12.0 if regicide else 9.0
 			u.losses+=1
 			continue
 		u.return_time-=dt
@@ -460,7 +501,12 @@ func reinforce(dt):
 		if not u.team:
 			command.announce("Reinforcements have arrived")
 
-func direct_kill(u):
+func direct_kill(u,target=null):
+	if not u.team and plan==2 and target!=null:
+		command.effects.append([target.pos,2])
+		for v in troops:
+			if v.team and v.hp>0 and v.pos.distance_to(target.pos)<=3:
+				v.hp-=22
 	u.kills+=1
 	if not u.team:
 		command.earn(16)
@@ -473,3 +519,6 @@ func direct_kill(u):
 					command.healing+=roundi(minf(20,ally.max_hp-ally.hp))
 				ally.hp=minf(ally.max_hp,ally.hp+20)
 				command.effects.append([ally.pos,4])
+
+func shielded():
+	return escort_return and troops.any(func(v):return v.team and not v.get("warden",false) and v.hp>0)
