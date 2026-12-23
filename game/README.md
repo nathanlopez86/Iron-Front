@@ -3,6 +3,13 @@ For the Windows build extract the entire archive and start IronFront.exe. Keep I
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
 
+## Destruction and graphic content
+
+Graphic fantasy violence is enabled by default. Use **Gore** in the lower left of the Forge to disable blood spray, pools, trails and biological dismemberment. Your preference is saved. Explosions and mechanical wreckage remain visible. Iron Front has no official age rating.
+
+Watch for smoke from damaged machines and blood trails from moving creatures below 38% health. Aim **E / Strike** within 2.1 map units of a cover tower’s center to collapse it. Enemy barrages can do this too. Units recalculate paths through the breach and the rubble provides no cover. Towers return for the next battle. The oldest cosmetic marks and remains retire as the battlefield fills up.
+
+
 ## First battle in Dominion
 
 1. Open **War Map → Dominion** to try the new mode. Choose Deploy Wing. The battlefield opens with the clock stopped. Pick a bonus objective, choose Split flanks or select veterans and right click in the blue deployment zone. Press Enter to begin.
@@ -78,6 +85,7 @@ From game/ run these commands with Godot on PATH.
     godot --headless -s tests/war.gd
     godot --headless -s tests/agency.gd
     godot --headless -s tests/command.gd
+    godot --headless -s tests/destruction.gd
     godot --headless -s tests/field.gd
     godot -s tests/field.gd -- --shots
     godot -s tests/render.gd

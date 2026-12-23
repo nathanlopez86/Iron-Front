@@ -4,7 +4,8 @@ const Forge = preload("forge.gd")
 const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vector2i(0,7),Vector2i(0,-7)]
 var command=preload("command.gd").new()
 var conquest=false
-var obstacles=ROCKS
+var obstacles=ROCKS.duplicate()
+var collapsed=[]
 var mission_id=-1
 var grid = AStarGrid2D.new()
 var troops = []
@@ -44,6 +45,7 @@ func cast(id,p,group):
 
 func tactics(dt):
 	events.clear()
+	collapsed.clear()
 	energy=minf(100,energy+dt*3.4)
 	if relay and elapsed>=next_shift:
 		next_shift+=14
@@ -84,6 +86,15 @@ func tactics(dt):
 						command.blocked+=23-hit
 						command.earn(12)
 					u.hp-=hit
+			for rock in obstacles.duplicate():
+				if h.pos.distance_to(Vector2(rock))<=2.1:
+					obstacles.erase(rock)
+					collapsed.append(rock)
+					grid.fill_solid_region(Rect2i(rock-Vector2i.ONE,Vector2i(3,3)),false)
+					for unit in troops:
+						unit.dest=null
+						unit.route=[]
+					command.announce("Cover destroyed   /   Route open")
 			events.append(h)
 			hazards.erase(h)
 	for u in troops:

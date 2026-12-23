@@ -38,6 +38,10 @@ var beacon
 var command
 var warning
 var markers={}
+var gore=true
+var aftermath
+var towers={}
+var shake=0.0
 const Cmd=preload("command.gd")
 var staging=false
 var bid=1
@@ -117,6 +121,7 @@ func _ready():
 	stomp.volume_db=-21
 	sound.volume_db=-11
 	config.load(SAVE)
+	gore=config.get_value("visuals","gore",true)
 	war.read_data(config)
 	mission=war.stage%6
 	mode=Career.MISSIONS[mission][1]
@@ -163,6 +168,9 @@ func button(x,y,w,title,action,active=false):
 
 func forge(note=""):
 	page="forge"
+	shake=0.0
+	cam.h_offset=0
+	cam.v_offset=0
 	sound.stop()
 	stomp.stop()
 	effect.stop()
@@ -201,7 +209,8 @@ func forge(note=""):
 	button(154,641,100,"Save",save_army).disabled=total>600
 	button(264,641,102,"Load",load_army)
 	label_at(46,709,"SAVE FAILED" if save_error else note,16,Art.GOLD)
-	button(46,747,320,"Shadows   "+("ON" if light.shadow_enabled else "OFF")+"     /     Wins  %d"%wave,toggle_light)
+	button(46,747,155,"Shadows   "+("ON" if light.shadow_enabled else "OFF"),toggle_light)
+	button(211,747,155,"Gore   "+("ON" if gore else "OFF"),toggle_gore,gore)
 	label_at(1072,34,("GENOME" if bio else "ASSEMBLY")+"    /    %02d"%(slot+1),23)
 	var module=row[4] if row.size()>4 else 0
 	var labels=["STRAIN","ORGAN","CARAPACE","METABOLISM","MUTATION"] if bio else ["CHASSIS","WEAPON","PLATING","REACTOR","SPECIALIZATION"]
@@ -324,7 +333,13 @@ func deploy(planning=false):
 	cam.size=27
 	cam.position=Vector3(0,32,22)
 	cam.look_at(Vector3.ZERO)
-	art.field(world,sim.obstacles)
+	towers=art.field(world,sim.obstacles)
+	aftermath=preload("aftermath.gd").new()
+	world.add_child(aftermath)
+	aftermath.setup(art,gore)
+	shake=0.0
+	cam.h_offset=0
+	cam.v_offset=0
 	shade(0,0,1440,94)
 	shade(0,657,1440,153)
 	for i in sim.command.sites.size():
@@ -428,7 +443,7 @@ func refresh():
 		if h.team:
 			warning.text="INCOMING    /    LEAVE THE RED ZONE    %.1f"%h.time
 	if targeting:
-		warning.text="STRIKE    /    LEFT CLICK TARGET    •    RMB CANCEL"
+		warning.text="STRIKE    /    CLICK TARGET OR TOWER    •    RMB CANCEL"
 	if save_error:
 		warning.text="SAVE FAILED    /    CHECK DISK ACCESS"
 
@@ -546,6 +561,14 @@ func _physics_process(dt):
 		return
 	dt*=pace
 	sim.tick(dt)
+	aftermath.step(dt)
+	shake=move_toward(shake,0.0,dt*0.84)
+	cam.h_offset=sin(sim.elapsed*79)*shake
+	cam.v_offset=cos(sim.elapsed*57)*shake*0.57
+	for rock in sim.collapsed:
+		if towers.has(rock):
+			aftermath.demolish(towers[rock])
+			towers.erase(rock)
 	for effect_data in sim.command.effects:
 		impact(point(effect_data[0])+Vector3.UP,Art.ICE if effect_data[1]==4 else Art.GOLD,1.18)
 	sim.command.effects.clear()
@@ -568,10 +591,12 @@ func _physics_process(dt):
 			markers[h.pos].queue_free()
 			markers.erase(h.pos)
 		var tint=Art.FIRE if h.team else Art.ICE
-		var beam=art.part(world,point(h.pos)+Vector3.UP*5,Vector3(h.radius,10,h.radius),tint,1)
+		var beam=art.part(world,point(h.pos)+Vector3.UP*5,Vector3(h.radius*0.23,10,h.radius*0.23),tint,1)
 		var fade=beam.create_tween()
-		fade.tween_property(beam,"scale",Vector3(0.03,10,0.03),0.36)
+		fade.tween_property(beam,"scale",Vector3(0.03,10,0.03),0.19)
 		fade.tween_callback(beam.queue_free)
+		aftermath.blast(point(h.pos),h.radius)
+		shake=0.17
 		impact(point(h.pos),tint,h.radius)
 		cue(CRUNCH)
 	for u in sim.troops:
@@ -584,15 +609,10 @@ func _physics_process(dt):
 		var dest=point(u.pos)
 		if u.hp<=0:
 			u.node.hide()
-			wreck(u,dest)
-			cue(CRUNCH)
+			aftermath.remains(u,dest)
+			cue(SLIME if F.organic(u.row) and gore else CRUNCH)
+			shake=maxf(0.08,shake)
 			selected.erase(u)
-			var blast=art.part(world,dest+Vector3.UP,Vector3.ONE*0.1,Color("660e11") if F.organic(u.row) else Art.FIRE,5)
-			var burst=blast.create_tween()
-			burst.tween_property(blast,"scale",Vector3.ONE*2.4,0.12)
-			burst.tween_property(blast,"scale",Vector3.ONE*0.01,0.22)
-			burst.tween_callback(blast.queue_free)
-			impact(dest,Art.GOLD,1.7)
 			continue
 		var travel=dest-u.node.position
 		if travel.length()>0.0001:
@@ -600,6 +620,8 @@ func _physics_process(dt):
 		if travel.length()>dt*1.55:
 			u.body.rotation.y=lerp_angle(u.body.rotation.y,atan2(-travel.x,-travel.z),dt*12)
 		u.body.animate(dt,travel.length())
+		if u.hp<u.max_hp*0.38:
+			aftermath.wounded(u,travel)
 	for pair in sim.shots:
 		var a=pair[0]
 		var b=pair[1]
@@ -623,7 +645,9 @@ func _physics_process(dt):
 				var t=bolt.create_tween()
 				t.tween_property(bolt,"scale",Vector3(0.001,0.001,length),0.18 if a.row[1]==1 else 0.08)
 				t.tween_callback(bolt.queue_free)
-		impact(end,tint,0.4 if a.row[1]==0 else 0.85)
+		aftermath.hit(b,point(dir.normalized()),a.row[1]!=0)
+		if not F.organic(b.row) or not gore:
+			impact(end,tint,0.4 if a.row[1]==0 else 0.85)
 		if not sound.playing or a.row[1]==1:
 			discharge(a.row,a.body.mass)
 	refresh()
@@ -677,6 +701,9 @@ func impact(pos,tint,size):
 		tween.tween_callback(chip.queue_free)
 
 func _process(dt):
+	if sim!=null and sim.winner>=0 and is_instance_valid(aftermath):
+		aftermath.step(dt)
+
 	if page!="forge" or sim!=null or not is_instance_valid(preview):
 		return
 	demo_time+=dt
@@ -987,20 +1014,11 @@ func finish_sortie():
 	button(1020,710,350,"Next operation" if result.advance else "Redeploy",prepare,true)
 	button(1020,648,350,"Honors    /    Medals  %d"%war.honors(),honors_page)
 
-func wreck(u,pos):
-	var bio=F.organic(u.row)
-	var stain=Color("4a0d0e") if bio else Color("141419")
-	for i in 9:
-		var angle_i=randf()*TAU
-		var direction=Vector3(cos(angle_i),0,sin(angle_i))
-		var stop=pos+direction*randf_range(0.35,1.7)
-		var ink=art.part(world,pos.lerp(stop,0.6)+Vector3.UP*0.025,Vector3(randf_range(0.45,1.35),0.022,randf_range(0.3,0.95)),stain,1)
-		ink.rotation.y=angle_i
-		var shard=art.part(world,pos+Vector3.UP,Vector3(0.16,randf_range(0.22,0.54),0.15),u.body.paint,5 if bio else 4)
-		var flight=shard.create_tween()
-		flight.tween_property(shard,"position",pos.lerp(stop,0.45)+Vector3.UP*randf_range(1.3,2.0),0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		flight.parallel().tween_property(shard,"rotation",Vector3(angle_i,angle_i*2,1.4),0.18)
-		flight.tween_property(shard,"position",stop+Vector3.UP*0.09,0.31).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+func toggle_gore():
+	gore=not gore
+	config.set_value("visuals","gore",gore)
+	persist()
+	forge("Blood and gore enabled" if gore else "Blood and gore disabled")
 
 func change_stance():
 	var id=pilot(slot)

@@ -122,18 +122,25 @@ func field(parent,rocks=preload("arena.gd").ROCKS):
 			part(parent,p,Vector3(2.67,4.3+cos(j*1.3)*1.6,2.83),STEEL,6)
 			part(parent,p+Vector3.UP*1.85,Vector3(1.8,1.64,1.8),STEEL,5)
 		part(parent,Vector3(s*19,1.6,0),Vector3(5,5,1.8),BONE,7).rotation.y=PI/2
+	var towers={}
 	for rock in rocks:
-		var p=Vector3(rock.x,0,rock.y)
-		part(parent,p+Vector3.UP*0.54,Vector3(2.9,1.08,2.9),STEEL,4)
-		part(parent,p+Vector3.UP*1.12,Vector3(2.88,1.77,2.88),BONE,6)
+		var tower=Node3D.new()
+		parent.add_child(tower)
+		tower.position=Vector3(rock.x,0,rock.y)
+		towers[rock]=tower
+		var p=Vector3.ZERO
+		part(tower,p+Vector3.UP*0.54,Vector3(2.9,1.08,2.9),STEEL,4)
+		part(tower,p+Vector3.UP*1.12,Vector3(2.88,1.77,2.88),BONE,6)
 		for j in [-1,1]:
-			part(parent,p+Vector3(j,1.57,0),Vector3(0.65,2.96,0.65),STEEL,8)
-			part(parent,p+Vector3(0,1.17,j),Vector3(2.8,1.23,0.31),Color("61584e"),4)
+			part(tower,p+Vector3(j,1.57,0),Vector3(0.65,2.96,0.65),STEEL,8)
+			part(tower,p+Vector3(0,1.17,j),Vector3(2.8,1.23,0.31),Color("61584e"),4)
 			for i in 3:
-				part(parent,p+Vector3(i-1,1.36,j*1.2),Vector3(0.24,2.61,0.25),STEEL,4)
-				part(parent,p+Vector3(i-1,2.94,j*1.2),Vector3(0.24,0.74,0.25),Color("907250"),2)
-			part(parent,p+Vector3(j,3.06,0),Vector3(0.44,0.19,0.44),GOLD,1)
-			part(parent,p+Vector3(j,3.64,0),Vector3(0.63,1.1,0.63),STEEL,2)
+				part(tower,p+Vector3(i-1,1.36,j*1.2),Vector3(0.24,2.61,0.25),STEEL,4)
+				part(tower,p+Vector3(i-1,2.94,j*1.2),Vector3(0.24,0.74,0.25),Color("907250"),2)
+			part(tower,p+Vector3(j,3.06,0),Vector3(0.44,0.19,0.44),GOLD,1)
+			part(tower,p+Vector3(j,3.64,0),Vector3(0.63,1.1,0.63),STEEL,2)
+
+	return towers
 
 func model(parent,row):
 	var rig=preload("rig.gd").new()
