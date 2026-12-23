@@ -148,7 +148,7 @@ func prepare(a):
 	lord.hp=float(lord.max_hp)
 	lord.block+=scars[hunt]
 	lord.arm.hit*=1.25
-	
+
 
 func phase(a):
 	if burst or hunt<0:
