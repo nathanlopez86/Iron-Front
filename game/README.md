@@ -1,7 +1,39 @@
-# Iron Front • The Marches
+# Iron Front • Bloodlines & Relics
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
+
+## Bloodlines & Relics
+
+Choose **Bloodlines** below the army save slots in the Forge. Your original XP, talents, relics, medals and campaign remain in wings.cfg. Detailed service records start with the first completed battle on this build. They cannot reconstruct previous kills. Names, colors, new gear and appointments belong to the veteran across all saved wings. Army files still store the chassis build and crew.
+
+### Service records
+
+Pick a veteran, rename them, choose their trim and appoint a commander. One commander per faction gives 10% extra direct weapon damage to living allies within five meters, including the commander. Rotating that commander out leaves the wing without the bonus. Records count completed battles, wins, casualty-free survival, direct damage, direct kills and the most recent result. Defeat does not permanently kill veterans.
+
+Three feats give permanent effects starting next deployment. Butcher requires ten direct kills and adds 6% weapon damage. Kingslayer requires the direct killing blow on a Warden and adds one armor penetration. Unbroken requires two victories at 25% health or lower while alive and adds 15 hull. Area damage, poison and orbital strikes do not count as direct kills.
+
+### Fabricator and Research
+
+Beat the Foundry for scrap, Thorn for biomass and Court for genes. A win pays three materials and a defeat or draw pays one. Up to two captured caches each add one. Click the reward strip in the report to open Bloodlines. Crafting spends materials and equips the item immediately. Each of nine recipes produces a single transferable item. Taking an item removes it from its previous bearer. A veteran can wear one weapon upgrade, one armor upgrade and one legendary upgrade in addition to a veteran relic. Equipment changes the visible attachments in the Forge and combat.
+
+Every completed deployment pays two insight for a win or one otherwise, to the deployed faction. Each faction has a four-node tree. Learn I and II in order, then choose either final branch. Buy both to switch freely. Only one final branch applies at once.
+
+### Boss hunts
+
+Choose Boss hunts, pick a rival and kill them within three minutes. The first victory unlocks a blueprint. Each win pays seven matching materials, enough to craft the legendary item for six. Defeat or a draw adds one enemy armor up to three. Victory clears the armor bonus and adds 25 hull in subsequent hunts up to 150. Choose your target by the gear you want.
+
+| Rival | At half hull | Exclusive recipe |
+|---|---|---|
+| Iron Choir | Bombards all survivors | Thunder heart stuns every fourth weapon hit |
+| Mother Rot | Poisons the wing and restores 70 hull | Carrion seed heals living allies on direct kills |
+| Ash Prince | Shields and accelerates escorts | Crown of ash doubles weapon damage below 30% enemy hull |
+
+### Last Watch and practice
+
+From Boss hunts, choose **Last watch**. Eliminate the wave to extract with victory or continue. Survivors regain 30% hull and the wing gains 40 charge. Attacks alternate west and east. Foes gain 18 hull and 10% weapon damage per wave. Cleared waves grant one alloy and one material each plus one core per pair, even on a final defeat. Faction records update at the report. Leaving via Forge or closing mid-battle skips the report. There is no mid-run save. Practice runs one elimination against the standard or selected free-battle opponent. No career results are awarded.
+
+This milestone uses the existing squad-scale battlefields and procedural base rigs. Rivals have custom armor and scripted phases. The strategy layer remains regional. Multiplayer, large army battles, permadeath, permanent injuries, autonomous planetary factions, an explorable headquarters and a full graphics and sound replacement remain future work.
 
 ## The Marches
 
@@ -141,6 +173,9 @@ From game/ run these commands with Godot on PATH.
     godot --headless -s tests/war.gd
     godot --headless -s tests/agency.gd
     godot --headless -s tests/command.gd
+    godot --headless -s tests/legacy.gd
+    godot --headless -s tests/bloodlines.gd
+    godot --headless -s tests/hunts.gd
     godot --headless -s tests/marches.gd
     godot --headless -s tests/manual.gd
     godot --headless -s tests/siege.gd
@@ -154,6 +189,6 @@ From game/ run these commands with Godot on PATH.
 
 Linux Godot 4.7.2 with headless tests and software OpenGL screenshots. Each of the last two commands requires a display and writes screenshots under user://. Check output for script errors. The scene test drives methods directly and uses user://qa-wings.cfg. Windows 4.8 import, physical input, sound quality and 1080p performance need testing.
 
-Dominion adds its own layout. The campaign uses four obstacle layouts on one terrain set, three playable houses and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. The campaign follows a fixed sequence. Thorn armies outperformed Foundry armies in scripted tests. No separate commander system yet. The art remains stylized. Shadows are the only quality toggle.
+Dominion adds its own layout. The campaign uses four obstacle layouts on one terrain set, three playable houses and an AI opponent. Units can overlap, shots resolve immediately and pass through ruins, and AI uses simple range and health priorities. Procedural legs can slide on turns and attacks still resolve before the recoil or swipe finishes. Pause stops simulation but cosmetic tweens can finish. Difficulty and weapon balance need playtesting. The campaign follows a fixed sequence. Thorn armies outperformed Foundry armies in scripted tests. The art remains stylized. Shadows are the only quality toggle.
 
 Equipment and stats live in scripts/forge.gd, simulation in arena.gd, procedural geometry in art.gd and rig.gd and scene control in front.gd. See CREDITS.md for the included third-party assets.

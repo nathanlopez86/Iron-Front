@@ -12,6 +12,12 @@ var home_mode=[]
 var boss_info
 var boss_meter
 var war=Career.new()
+const Legacy=preload("legacy.gd")
+var legacy=Legacy.new()
+var training=false
+var endless=false
+var interval=[]
+var section=0
 var court_enemy=false
 var mission=0
 var page="forge"
@@ -145,6 +151,7 @@ func _ready():
 	ranks=config.get_value("career","ranks",{})
 	rift.read(config)
 	march.read(config)
+	legacy.read(config)
 	wave=config.get_value("career","wins",0)
 	forge()
 
@@ -181,7 +188,11 @@ func button(x,y,w,title,action,active=false):
 	return b
 
 func forge(note=""):
+	endless=false
+	interval.clear()
 	march.active=-1
+	legacy.hunt=-1
+	training=false
 	if rift.active:
 		if not staging:
 			rift.settle([],false)
@@ -223,13 +234,15 @@ func forge(note=""):
 	for i in rows.size():
 		var unit=rows[i]
 		var id=pilot(i)
-		button(46,184+49*i,320,"%s  %d   /   %s • %s  %d"%[Career.NAMES[id],war.level(id),F.FRAMES[unit[0]].name,F.weapon(unit).name.split(" ")[0],F.cost(unit)],func(): slot=i; forge(),i==slot)
+		button(46,184+49*i,320,"%s  %d   /   %s • %s  %d"%[legacy.title(id),war.level(id),F.FRAMES[unit[0]].name,F.weapon(unit).name.split(" ")[0],F.cost(unit)],func(): slot=i; forge(),i==slot)
 	button(46,582,155,"+  Recruit",recruit).disabled=rows.size()>=8
 	button(211,582,155,"Remove",remove_unit).disabled=rows.size()==1
-	button(46,641,98,"File  %d"%bank,func(): bank=bank%3+1; forge())
-	button(154,641,100,"Save",save_army).disabled=total>600
-	button(264,641,102,"Load",load_army)
-	label_at(46,709,"SAVE FAILED" if save_error else note,16,Art.GOLD)
+	button(46,632,98,"File  %d"%bank,func(): bank=bank%3+1; forge())
+	button(154,632,100,"Save",save_army).disabled=total>600
+	button(264,632,102,"Load",load_army)
+	button(46,687,320,"BLOODLINES    /    Relics & Hunts",hall,true)
+	if note!="" or save_error:
+		label_at(435,779,"SAVE FAILED" if save_error else note,15,Art.GOLD)
 	button(46,747,155,"Shadows   "+("ON" if light.shadow_enabled else "OFF"),toggle_light)
 	button(211,747,155,"Gore   "+("ON" if gore else "OFF"),toggle_gore,gore)
 	label_at(1072,34,("BLOODLINE" if row[0]>=5 else ("GENOME" if bio else "ASSEMBLY"))+"    /    %02d"%(slot+1),23)
@@ -249,6 +262,7 @@ func forge(note=""):
 	var rank=ranks.get(row[0],[0,0,0])
 	var u=F.build(row,0,Vector2.ZERO,rank)
 	war.apply_to(u,pilot(slot))
+	legacy.outfit(u)
 	march.adjust(u,F.house(row))
 	insignia(preview,u)
 	label_at(1072,469,"Hull   %d       Block   %d       Speed   %.1f\nRange   %.1f     Pierce   %d    DPS   %.1f"%[u.hp,u.block,u.speed,u.arm.reach,u.arm.pierce,0.25*u.arm.hit/u.delay],17)
@@ -347,9 +361,11 @@ func deploy(planning=false):
 	site_models.clear()
 	allies.clear()
 	persist()
-	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode==3,court_enemy and mission<0,march.sites[march.active].foe if march.active>=0 else -1,march.terrain() if march.active>=0 else null)
+	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode==3,court_enemy and mission<0,march.sites[march.active].foe if march.active>=0 else legacy.hunt,march.terrain() if march.active>=0 else null)
 	for i in rows.size():
 		war.apply_to(sim.troops[i],pilot(i))
+		legacy.outfit(sim.troops[i])
+	sim.endless=endless
 	war.apply_charter(sim)
 	if war.charter==4 and rift.clears>0:
 		sim.energy-=20
@@ -357,6 +373,8 @@ func deploy(planning=false):
 			if not unit.team:
 				unit.arm.pierce+=3
 	march.outfit(sim,F.house(rows[0]))
+	if legacy.hunt>=0:
+		legacy.prepare(sim)
 	if rift.active:
 		rift.outfit(sim)
 	for d in sim.deposits:
@@ -400,11 +418,15 @@ func deploy(planning=false):
 		insignia(u.body,u)
 		if u.get("warden",false):
 			u.body.scale*=1.38
+			if legacy.hunt>=0:
+				rival_armor(u.body)
 		if u.team and (u.relic==4 or u.get("warden",false)):
 			var tag=Label3D.new()
 			tag.text="WARDEN" if u.relic!=4 else "HEALER"
+			if legacy.hunt>=0:
+				tag.text=Legacy.BOSSES[legacy.hunt].to_upper()
 			tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-			tag.position.y=3.2
+			tag.position.y=4.4 if legacy.hunt>=0 else 3.2
 			tag.pixel_size=0.018
 			u.node.add_child(tag)
 		u.body.rotation.y=PI/2 if u.team else -PI/2
@@ -485,6 +507,8 @@ func refresh():
 		boss_info.text="WARDEN     %d%%     /     "%ceili(100*ratio)+("Destroyed" if ratio==0 else ("Enraged" if rift.enraged else "Mass strike at 50%"))
 		if sim.regicide:
 			boss_info.text="WARDEN   %d%%   /   "%ceili(100*ratio)+("Escort shield   −50% weapon hits" if sim.shielded() else "Kill to win")
+		if legacy.hunt>=0:
+			boss_info.text=Legacy.BOSSES[legacy.hunt].to_upper()+"   %d%%    /    "%ceili(100*ratio)+("Enraged" if legacy.burst else "Phase two at 50%")
 		boss_meter.size.x=430*ratio
 	for u in sim.troops:
 		u.ring.visible=u in selected
@@ -549,6 +573,8 @@ func order(p,enemy,append=false,engage=false):
 	show_order(p,enemy)
 
 func _unhandled_input(e):
+	if sim!=null and sim.intermission:
+		return
 	if page=="withdraw":
 		return
 	if page not in ["forge","battle"]:
@@ -641,12 +667,14 @@ func _unhandled_input(e):
 		refresh()
 
 func _physics_process(dt):
-	if sim==null or staging or paused or sim.winner>=0:
+	if sim==null or staging or paused or sim.winner>=0 or sim.intermission:
 		return
 	dt*=pace
 	sim.tick(dt)
 	if rift.active and sim.winner<0:
 		rift.phase(sim)
+	if legacy.hunt>=0 and sim.winner<0:
+		legacy.phase(sim)
 	aftermath.step(dt)
 	shake=move_toward(shake,0.0,dt*0.84)
 	cam.h_offset=sin(sim.elapsed*79)*shake
@@ -743,6 +771,8 @@ func _physics_process(dt):
 		if not sound.playing or a.row[1]==1:
 			discharge(a.row,a.body.mass)
 	refresh()
+	if sim.intermission:
+		wave_break()
 	if sim.winner>=0:
 		finish_sortie()
 
@@ -797,7 +827,7 @@ func impact(pos,tint,size):
 func inspect_enemy(mouse):
 	intel.hide()
 	enemy_range.hide()
-	if targeting or anchor!=null or mouse.y<94 or mouse.y>657 or (radar.visible and radar.get_rect().has_point(mouse)):
+	if sim.intermission or targeting or anchor!=null or mouse.y<94 or mouse.y>657 or (radar.visible and radar.get_rect().has_point(mouse)):
 		return
 	var target=null
 	var radius=39.0
@@ -877,6 +907,7 @@ func switch_house():
 
 func persist():
 	march.write(config)
+	legacy.write(config)
 	rift.write(config)
 	if rift.active and not staging:
 		config.set_value("rift","depth",0)
@@ -934,6 +965,7 @@ func comparison(row,index):
 		candidate[index]=options[i] if index==0 else i
 		var u=F.build(candidate,0,Vector2.ZERO,ranks.get(candidate[0],[0,0,0]))
 		war.apply_to(u,pilot(slot))
+		legacy.outfit(u)
 		march.adjust(u,F.house(row))
 		var names=[F.FRAMES[candidate[0]].name,u.arm.name,["Hide","Osteoderm"][candidate[2]] if bio else F.SHELLS[candidate[2]].name,["Dormant","Frenzy"][candidate[3]] if bio else F.CORES[candidate[3]].name,(F.MUTATIONS if bio else F.MODULES)[candidate[4]]]
 		if candidate[0]>=5:
@@ -949,6 +981,12 @@ func toggle_light():
 	forge()
 
 func mission_name():
+	if endless:
+		return "Last watch"
+	if training:
+		return "Practice"
+	if legacy.hunt>=0:
+		return Legacy.BOSSES[legacy.hunt]
 	if march.active>=0:
 		return March.SITES[march.active]
 	if rift.active:
@@ -956,6 +994,8 @@ func mission_name():
 	return Career.MISSIONS[mission][0] if mission>=0 else ["Salvage","Relay","Elimination","Dominion"][mode]
 
 func payout():
+	if training:
+		return [0,0]
 	if march.active>=0:
 		return march.prize(march.active).slice(0,2)
 	if rift.active:
@@ -963,6 +1003,22 @@ func payout():
 	return [Career.MISSIONS[mission][3],Career.MISSIONS[mission][4]] if mission>=0 else [2,1]
 
 func insignia(body,u):
+	if not u.team:
+		var hue=[Art.GOLD,Art.ICE,Art.FIRE,Art.BONE][legacy.colors.get(u.veteran,0)]
+		if u.commander or legacy.colors.has(u.veteran):
+			for s in [-1,1]:
+				art.part(body.hull,Vector3(s*.39,.63,.23),Vector3(.16,.9,.16),hue,5).rotation.z=-s*.38
+		if u.commander:
+			art.part(body.hull,Vector3(0,1.05,0),Vector3.ONE*.4,hue,3)
+		for item in u.parts:
+			if item<0:
+				continue
+			var group=floori(item/3.0)
+			for s in [-1,1]:
+				var mount=Vector3(s*(.52+group*.12),.21+group*.19,.12)
+				var attachment=art.part(body.hull,mount,[Vector3(.15,.18,.96),Vector3(.39,.33,.57),Vector3(.21,1.24,.26)][group],[Art.ICE,Art.FIRE,Art.GOLD][item%3],[4,4,5][group])
+				attachment.rotation.z=-s*.4
+
 	if u.relic<0:
 		return
 	var tint=[Art.FIRE,Art.BONE,Art.ICE,Art.GOLD,Color("92ab82"),Art.FIRE][u.relic]
@@ -992,8 +1048,8 @@ func workshop():
 	label_at(54,112,"ACTIVE WING",16,Art.GOLD)
 	for i in rows.size():
 		var member=pilot(i)
-		button(54,149+i*53,273,"%s    /    Lv. %d      +%d pts"%[Career.NAMES[member],war.level(member),war.points(member)],func(): slot=i; workshop(),i==slot)
-	label_at(363,112,"%s    /    %s    /    LEVEL %d"%[Career.NAMES[id].to_upper(),F.FRAMES[rows[slot][0]].name.to_upper(),level],24,Art.ICE)
+		button(54,149+i*53,273,"%s    /    Lv. %d      +%d pts"%[legacy.title(member),war.level(member),war.points(member)],func(): slot=i; workshop(),i==slot)
+	label_at(363,112,"%s    /    %s    /    LEVEL %d"%[legacy.title(id).to_upper(),F.FRAMES[rows[slot][0]].name.to_upper(),level],24,Art.ICE)
 	var next=str(Career.THRESHOLDS[level]) if level<7 else "MAX"
 	label_at(363,159,"%d / %s XP     •     Available points   %d     •     1 per level"%[xp,next,war.points(id)],18)
 	label_at(363,217,"TRAINING    /    Pick 3 skills, 2 ranks each",17,Art.GOLD)
@@ -1011,7 +1067,7 @@ func workshop():
 		var owner=war.equipped.find_key(i)
 		var action="Craft   1 core" if relic[2]==1 else "Craft   %d cores"%relic[2]
 		if i in war.owned:
-			action="Unequip" if current else ("Equip" if owner==null else "Take from "+Career.NAMES[owner])
+			action="Unequip" if current else ("Equip" if owner==null else "Take from "+legacy.title(owner))
 		button(876,y,506,relic[0]+"     /     "+action,arm.bind(i),current).disabled=i not in war.owned and war.shards<relic[2]
 		label_at(876,y+46,relic[1],15)
 	button(54,591,273,"Rotate reserve" if rows.size()<8 else "Swap with next veteran",swap_crew)
@@ -1021,6 +1077,7 @@ func workshop():
 	label_at(54,754,Career.HINTS[behavior],14,Art.ICE)
 	var kit=F.build(rows[slot],0,Vector2.ZERO,ranks.get(rows[slot][0],[0,0,0]))
 	war.apply_to(kit,id)
+	legacy.outfit(kit)
 	march.adjust(kit,F.house(rows[0]))
 	label_at(363,739,"HULL   %d      ARMOR   %d      SPEED   %.1f      REACH   %.1f      BASE DPS    %.1f"%[kit.max_hp,kit.block,kit.speed,kit.arm.reach,kit.arm.hit*0.25/kit.delay],18,Art.ICE)
 
@@ -1134,6 +1191,12 @@ func contract(i):
 func finish_sortie():
 	if page!="battle" or sim.winner<0:
 		return
+	if training:
+		var message="Practice   /   "+["Victory","Defeat","Draw"][sim.winner]+"   •   %.1f seconds   •   No rewards"%sim.elapsed
+		forge(message)
+		return
+	var hunting=legacy.hunt>=0
+	var survival=endless
 	var win=sim.winner==0
 	var expedition=rift.active
 	var site=march.active
@@ -1144,10 +1207,18 @@ func finish_sortie():
 		config.set_value("career","wins",wave)
 	var achieved=sim.command.completed(sim,bid)
 	var key=mission_name()
+	legacy.settle(sim,key)
+	if hunting or survival:
+		endless=false
+		restore_mode()
+	if survival:
+		result.alloy+=sim.cleared
+		result.cores+=sim.cleared>>1
+		war.shards+=sim.cleared>>1
 	if achieved:
 		result.cores+=1
 		war.shards+=1
-		if site<0:
+		if site<0 and not hunting and not survival:
 			war.medals[key]=war.medals.get(key,0)|(1<<bid)
 	if win:
 		war.records[key]=minf(war.records.get(key,INF),sim.elapsed)
@@ -1169,6 +1240,7 @@ func finish_sortie():
 	persist()
 	overlay(["VICTORY","DEFEAT","DRAW"][sim.winner]+"    /    "+key.to_upper(),"report")
 	label_at(55,111,"ALLOY   +%d      /      CORES   +%d      /      CACHES BANKED   %d"%[result.alloy+paid,result.cores,paid],24,Art.GOLD)
+	button(800,101,570,legacy.loot+"   →",hall,true).add_theme_font_size_override("font_size",15)
 	label_at(1020,158,"COMMAND REPORT",20,Art.ICE)
 	var recap=sim.command
 	var lines=[
@@ -1189,11 +1261,15 @@ func finish_sortie():
 	for i in result.records.size():
 		var rec=result.records[i]
 		var y=205+54*i
-		label_at(55,y,Career.NAMES[rec[0]],21)
+		label_at(55,y,legacy.title(rec[0]),21)
 		label_at(290,y,str(rec[3]),21)
 		label_at(509,y,"+%d XP"%rec[1],21)
 		label_at(755,y,"Lv. %d   %s"%[war.level(rec[0]),"  +1 SKILL POINT" if rec[2] else ""],19,Art.GOLD if rec[2] else Art.BONE)
-	if site>=0:
+	if survival:
+		label_at(55,653,"Waves cleared   %d    /    Faction best   %d    •    Wave bonuses included above"%[sim.cleared,legacy.waves[F.house(rows[0])]],19,Art.GOLD)
+	elif hunting:
+		label_at(55,653,"Blueprint unlocked. Visit the Fabricator to craft your prize." if win else "Your rival survived. Inspect their armor before the next hunt.",19,Art.GOLD)
+	elif site>=0:
 		var summary="Defenders held. Your territories are safe. Refit or attack another route."
 		if win:
 			summary=("Capital fallen   /   New front in "+march.region if site==6 else key+" secured")+"    •    +%d seals    /    %d available"%[spoils[2],march.seals]
@@ -1215,7 +1291,11 @@ func finish_sortie():
 	button(55,710,300,"Spend XP and cores",workshop,true)
 	button(376,710,300,"Review war map",map_page)
 	button(697,710,300,"Upgrade chassis",forge)
-	if site>=0:
+	if survival:
+		button(1020,710,350,"Last watch    /    Try again",hall.bind(3),true)
+	elif hunting:
+		button(1020,710,350,"Return to hunts",hall.bind(3),true)
+	elif site>=0:
 		button(1020,710,350,"MARCHES    /    Return to front",march_page,true)
 	elif expedition:
 		button(1020,710,350,"RIFT    /    Continue or extract" if rift.depth else "New expedition",rift_page,true)
@@ -1416,7 +1496,7 @@ func refresh_command():
 			u.path_line.rotation.y=atan2(destination.x-u.pos.x,destination.y-u.pos.y)
 			u.path_line.scale=Vector3(0.032,0.028,destination.distance_to(u.pos))
 			u.path_line.material_override=art.materials[Art.FIRE if u.focus!=null else Art.ICE]
-		card.text="%d    %s    %d%%\n%s"%[i+1,Career.NAMES[u.veteran],hp,Cmd.SKILLS[u.row[0]] if hp>0 else ("Return in %ds"%ceili(maxf(0,u.return_time)) if sim.conquest else "FALLEN")]
+		card.text="%d    %s    %d%%\n%s"%[i+1,legacy.title(u.veteran),hp,Cmd.SKILLS[u.row[0]] if hp>0 else ("Return in %ds"%ceili(maxf(0,u.return_time)) if sim.conquest else "FALLEN")]
 		card.modulate=Art.FIRE if hp<=30 else (Color.WHITE if u in selected else Color("9bafa8"))
 		card.get_theme_stylebox("normal").border_color=Art.ICE if u in selected else Art.STEEL
 	for u in sim.troops:
@@ -1436,13 +1516,23 @@ func refresh_command():
 			reward.text="RIFT   /   Starting puts the bonus haul at risk"
 		var earned=(war.medals.get(mission_name(),0)&(1<<bid))!=0
 		info.text="BONUS   +1 CORE    /    "+Cmd.TERMS[bid]+("    •    Medal already earned" if earned else "    •    New medal available")
+		if endless:
+			status.text="LAST WATCH    /    Endless survival"
+			info.text="Bonus core   /   "+Cmd.TERMS[bid]+"    •    End between waves for victory. Survive for more loot."
+			reward.text="+1 alloy per wave   •   +1 core every two"
+		if training:
+			info.text="PRACTICE    /    No career progress or rewards"
+			reward.text="Training arena"
+		if legacy.hunt>=0:
+			warning.text=Legacy.WARN[legacy.hunt]
+			info.text="HUNT    /    "+Legacy.PARTS[6+legacy.hunt][0]+" blueprint    •    Bonus core    /    "+Cmd.TERMS[bid]
 		if march.active>=0:
 			info.text="BONUS    +1 CORE AND +1 SEAL    /    "+Cmd.TERMS[bid]
 			reward.text+="   +%d seals"%march.prize(march.active)[2]
 			warning.text=March.CONDITIONS[march.sites[march.active].rule] if not sim.regicide else "Kill the Warden within 180s. Escort kills are optional."
 		if c.ttl>0:
 			warning.text=c.message
-		if bid==1:
+		if bid==1 and not training and legacy.hunt<0 and not endless:
 			info.text+="    •    Hit from two sides or expose a target with X."
 		return
 	var ready=c.momentum>=100 and c.reserve.is_empty()
@@ -1456,6 +1546,8 @@ func refresh_command():
 			warning.text="Hold the circles. 1 pt per second each. Reinforcements after 9s."
 	if not sim.conquest:
 		status.text="%03ds     "%maxi(0,ceili(180-sim.elapsed))+("RELAY    %.1f  /  %.1f"%sim.score if relay else ("CACHES    %d / 3"%sim.collected if sim.salvage else ("REGICIDE" if sim.regicide else "ELIMINATION")))+"    •    %d selected"%selected.size()
+	if endless:
+		status.text="LAST WATCH    /    Wave %d    •    %d standing"%[sim.cleared+1,allies.filter(func(u):return u.hp>0).size()]
 	if paused:
 		status.text="PAUSED    "+status.text
 	reward.text="BONUS    "+[("Keep everyone alive" if allies.all(func(u):return u.hp>0 and u.losses==0) else "Casualty suffered"),"Combo hits   %d / 6"%c.combo_count(sim),"Blitz   %.1f s left"%maxf(0,35-sim.elapsed)][bid]
@@ -1473,7 +1565,7 @@ func refresh_command():
 	if selected.size()==1:
 		var u=selected[0]
 		var kind=u.row[0]
-		skill_hint.text=Career.NAMES[u.veteran]+"   /   "+Cmd.HELP[kind]+"      •      T    Emergency repair below 45% hull"
+		skill_hint.text=legacy.title(u.veteran)+"   /   "+Cmd.HELP[kind]+"      •      T    Emergency repair below 45% hull"
 		skill_button.disabled=u.stun>0 or u.reuse>0
 		skill_button.text="X    "+Cmd.SKILLS[kind]+("   %.1fs"%u.reuse if u.reuse>0 else "    READY")
 		range_ring.visible=true
@@ -1552,7 +1644,7 @@ func rift_page():
 	for i in rows.size():
 		var x=54+i*167
 		var hp=rift.fraction(pilot(i))
-		label_at(x,408,"%s   %d%%"%[Career.NAMES[pilot(i)],roundi(hp*100)],16)
+		label_at(x,408,"%s   %d%%"%[legacy.title(pilot(i)),roundi(hp*100)],16)
 		shade(x,439,147,6).color=Art.STEEL
 		shade(x,439,147*hp,6).color=Art.ICE if hp>=0.65 else Art.FIRE
 	if d:
@@ -1695,3 +1787,186 @@ func toggle_plan(i):
 	march.buy(F.house(rows[0]),i)
 	persist()
 	manual_page()
+
+func hall(tab=0):
+	if sim!=null:
+		forge()
+	section=tab
+	overlay("BLOODLINES    /    "+F.HOUSES[F.house(rows[0])].to_upper(),"hall")
+	var h=F.house(rows[0])
+	var id=pilot(slot)
+	for j in 4:
+		button(55+j*334,100,320,["Service records","Fabricator","Research","Boss hunts"][j],hall.bind(j),tab==j)
+	label_at(55,163,"SCRAP   %d        BIOMASS   %d        GENES   %d"%legacy.stock,18,Art.GOLD)
+	label_at(880,163,"FACTION INSIGHT   %d"%legacy.insight[h],18,Art.ICE)
+	if tab<2:
+		for i in rows.size():
+			var member=pilot(i)
+			var prefix="★   " if legacy.leader[h]==member else ""
+			button(55,218+58*i,238,prefix+legacy.title(member),pick_record.bind(i),i==slot)
+		button(55,714,238,"Veteran training",workshop)
+	if tab==0:
+		var b=legacy.logbook(id)
+		label_at(341,219,legacy.title(id).to_upper()+"    /    "+F.FRAMES[rows[slot][0]].name,26,Art.GOLD)
+		label_at(341,274,"Battles   %d      Wins   %d      Survived   %d      Direct kills   %d      Damage   %d"%[b.battles,b.wins,b.survived,b.kills,b.damage],19)
+		label_at(341,319,"Last action    /    "+b.last,17,Art.ICE)
+		var feats=[["Butcher",b.kills,10,"+6% weapon damage"],["Kingslayer",b.chiefs,1,"+1 pierce"],["Unbroken",b.close,2,"+15 hull"]]
+		for j in 3:
+			var f=feats[j]
+			var x=341+343*j
+			shade(x,372,326,122).color=Color("143235") if f[1]>=f[2] else Color("161f26")
+			label_at(x+16,385,"%s    %d / %d"%[f[0],f[1],f[2]],19,Art.GOLD)
+			label_at(x+16,423,["Direct kills","Direct Warden kills","Win alive at 25% HP or lower"][j],16)
+			label_at(x+16,452,f[3],16,Art.ICE)
+		var name_box=LineEdit.new()
+		name_box.position=Vector2(341,528)
+		name_box.size=Vector2(188,44)
+		name_box.max_length=9
+		name_box.text=legacy.title(id)
+		ui.add_child(name_box)
+		button(539,528,148,"Rename",func():
+			var value=name_box.text.strip_edges()
+			if value!="":
+				legacy.aliases[id]=value
+			hall())
+		button(703,528,297,"Trim    /    "+["Gold","Frost","Ember","Ivory"][legacy.colors.get(id,0)],func():
+			legacy.colors[id]=(legacy.colors.get(id,0)+1)%4
+			hall())
+		button(1018,528,330,"Stand down" if legacy.leader[h]==id else "Appoint commander",func():
+			legacy.leader[h]=-1 if legacy.leader[h]==id else id
+			hall(),legacy.leader[h]==id)
+		label_at(341,600,"One commander per faction. While alive, their wing gains 10% weapon damage within 5 m of them.",17)
+		label_at(341,649,"Records begin with this update. Earned traits and crafted gear follow the veteran across refits.",17,Art.ICE)
+		button(341,714,308,"Inspect in Forge",forge,true)
+		button(670,714,330,"Test wing    /    No rewards",launch_hunt.bind(-1)).disabled=not F.valid(rows)
+	elif tab==1:
+		label_at(321,212,legacy.title(id)+"    /    One weapon, armor and legendary upgrade per veteran. One bearer per item.",18,Art.ICE)
+		for i in 9:
+			var p=Legacy.PARTS[i]
+			var y=257+i*53
+			var owner=legacy.owner(i)
+			var known=legacy.made & (1<<i)
+			var locked=i>=6 and legacy.trophies[i-6]==0
+			label_at(321,y+9,p[1],15,Art.GOLD)
+			label_at(429,y+8,p[0],17)
+			label_at(610,y+9,p[2],15)
+			var action="Craft   /   %d %s"%[p[4],Legacy.MATS[p[3]]]
+			if locked:
+				action="Hunt    /    "+Legacy.BOSSES[i-6]
+			elif known:
+				action="Remove" if owner==id else ("Equip" if owner<0 else "Take from "+legacy.title(owner))
+			var btn=button(1114,y,264,action,craft_part.bind(i),owner==id)
+			btn.disabled=locked or (not known and legacy.stock[p[3]]<p[4])
+		label_at(321,749,"Defeat Foundry for scrap, Thorn for biomass or Court for genes. Craft once and transfer freely.",17,Art.ICE)
+	elif tab==2:
+		label_at(55,224,"Win for 2 insight. Losses and draws grant 1. Research applies to every veteran in this faction.",19)
+		for i in 4:
+			var x=55+(i%2)*670
+			var y=288+(i>>1)*178
+			var tech=Legacy.TREES[h][i]
+			var known=legacy.research[h] & (1<<i)
+			var on=known and (i<2 or legacy.branch[h]==i)
+			var locked=i>0 and not (legacy.research[h] & (1<<(mini(i,2)-1)))
+			shade(x,y,650,156).color=Color("143235") if on else Color("151b22")
+			label_at(x+20,y+20,["I","II","III A","III B"][i]+"    /    "+tech[0],22,Art.GOLD)
+			label_at(x+20,y+90,tech[1],18)
+			var action="Active" if on else ("Switch" if known else ("Locked" if locked else "%d insight"%Legacy.COST[i]))
+			button(x+413,y+51,213,action,study.bind(i),on).disabled=on or locked or (not known and legacy.insight[h]<Legacy.COST[i])
+		label_at(55,687,"Complete I and II in order. Unlock both final branches to switch between them freely. Only one can be active.",18,Art.ICE)
+	else:
+		label_at(55,215,"Kill a rival within 180 seconds. Defeat adds armor up to +3. Victory resets armor and raises future hull.",18)
+		for i in 3:
+			var x=55+i*446
+			shade(x,273,425,413).color=Color("151b22")
+			label_at(x+19,295,Legacy.BOSSES[i].to_upper(),24,Art.GOLD)
+			label_at(x+19,344,F.HOUSES[i]+"    /    %d trophies"%legacy.trophies[i],17)
+			label_at(x+19,382,"Armor +%d     •     Extra hull +%d"%[legacy.scars[i],mini(6,legacy.trophies[i])*25],16,Art.FIRE)
+			var danger=label_at(x+19,427,Legacy.WARN[i],17)
+			danger.size.x=382
+			danger.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			label_at(x+19,511,"Blueprint    /    "+Legacy.PARTS[i+6][0],18,Art.GOLD)
+			label_at(x+19,554,"Victory    +7 "+Legacy.MATS[i],17,Art.ICE)
+			button(x+19,611,385,"Hunt    →" if F.valid(rows) else "Refit first",launch_hunt.bind(i),true).disabled=not F.valid(rows)
+		button(501,720,425,"Last watch    /    Endless survival",launch_hunt.bind(-2),true).disabled=not F.valid(rows)
+		label_at(951,730,"Faction record    /    %d waves"%legacy.waves[h],18,Art.ICE)
+		button(55,720,425,"Practice    /    No rewards",launch_hunt.bind(-1)).disabled=not F.valid(rows)
+
+func pick_record(i):
+	slot=i
+	hall(section)
+
+func craft_part(i):
+	legacy.craft(pilot(slot),i)
+	hall(1)
+
+func study(i):
+	legacy.study(F.house(rows[0]),i)
+	hall(2)
+
+func launch_hunt(i):
+	if page!="hall" or not F.valid(rows):
+		return
+	home_mode=[mission,mode,relay]
+	legacy.hunt=maxi(-1,i)
+	training=i==-1
+	endless=i==-2
+	mission=-1
+	mode=2
+	relay=false
+	prepare()
+
+func wave_break():
+	targeting=false
+	anchor=null
+	select_box.hide()
+	warning.text="Choose whether to extract or continue."
+	status.text="LAST WATCH    /    Regroup"
+	var curtain=shade(0,0,1440,810)
+	curtain.color=Color(0,0,0,.31)
+	curtain.mouse_filter=Control.MOUSE_FILTER_STOP
+	interval=[curtain,
+		shade(310,261,820,274),
+		label_at(352,288,"WAVE %d CLEARED    /    Next attack from the "%sim.cleared+("west" if sim.cleared%2 else "east"),24,Art.GOLD),
+		label_at(352,346,"Survivors restore 30% hull. Enemies gain 18 HP and 10% weapon damage.",18),
+		label_at(352,389,"Earned   +%d alloy   /   +%d cores   /   +%d materials even on defeat."%[sim.cleared,sim.cleared>>1,sim.cleared],17,Art.ICE),
+		button(352,453,340,"Extract with victory",resume_watch.bind(true)),
+		button(723,453,355,"Hold the line",resume_watch.bind(false),true)]
+
+func resume_watch(extract):
+	if not sim.intermission:
+		return
+	for item in interval:
+		item.queue_free()
+	interval.clear()
+	if extract:
+		sim.intermission=false
+		sim.winner=0
+		finish_sortie()
+		return
+	for ring in markers.values():
+		ring.queue_free()
+	markers.clear()
+	sim.next_wave()
+	paused=false
+	refresh()
+
+func rival_armor(body):
+	var parent=body.hull
+	for side in [-1,1]:
+		match legacy.hunt:
+			0:
+				for i in 3:
+					var p=Vector3(side*(.63+.2*i),.7-i*.13,.42)
+					art.part(parent,p,Vector3(.18,1.55,.2),Art.STEEL,8)
+					art.part(parent,p+Vector3.UP*.78,Vector3(.14,.14,.14),Art.ICE,1)
+			1:
+				for i in 5:
+					var p=Vector3(side*(.57+.17*i),.43-i*.12,.12)
+					art.part(parent,p,Vector3(.37,2.0,.42),Color("863440"),5).rotation.z=-side*(.33+.17*i)
+					art.part(parent,p+Vector3.FORWARD*.15,Vector3(.18,.59,.18),Art.FIRE,5)
+			2:
+				for i in 4:
+					var p=Vector3(side*(.42+i*.22),.95-i*.15,.33)
+					art.part(parent,p,Vector3(.2,1.6-i*.16,.22),Art.GOLD,5).rotation.z=-side*(.68+i*.12)
+		for j in legacy.scars[legacy.hunt]:
+			art.part(parent,Vector3(side*.62,.16+j*.13,-.35),Vector3(.56,.1,.19),Art.FIRE,4)

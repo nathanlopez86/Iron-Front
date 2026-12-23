@@ -5,6 +5,9 @@ const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vecto
 var command=preload("command.gd").new()
 var conquest=false
 var regicide=false
+var endless=false
+var cleared=0
+var intermission=false
 var escort_return=false
 var court_ready=0.0
 var barrage_interval=10
@@ -233,7 +236,7 @@ func walk(u, point, dt):
 
 func tick(dt):
 	shots.clear()
-	if winner>=0:
+	if winner>=0 or intermission:
 		return
 	elapsed+=dt
 	if conquest or escort_return:
@@ -251,6 +254,8 @@ func tick(dt):
 			if u.pos.distance_to(Vector2(rock))<3.2:
 				u.cover=true
 		if not u.team:
+			if u.get("regen",0)>0:
+				u.hp=minf(u.max_hp,u.hp+dt*u.regen)
 			if plan==0 and u.hp<u.max_hp*0.5 and not u.get("second_wind",false):
 				u.second_wind=true
 				u.venom=0
@@ -319,6 +324,10 @@ func tick(dt):
 				damage*=0.19 if u.team else 0.25
 				if not u.team:
 					damage*=command.amplify(u,target)
+					if troops.any(func(v):return v.get("commander",false) and v.hp>0 and v.pos.distance_to(u.pos)<=5):
+						damage*=1.1
+					if 8 in u.get("parts",[]) and target.hp<target.max_hp*.3:
+						damage*=2
 				if u.row[0]>=5:
 					match u.row[1]:
 						0:
@@ -351,6 +360,13 @@ func tick(dt):
 					for v in troops:
 						if v.team!=u.team and v!=target and v.hp>0 and v.pos.distance_to(target.pos)<3:
 							v.hp-=damage*0.30
+				if 1 in u.get("parts",[]):
+					u.hp=minf(u.max_hp,u.hp+minf(target.hp,damage)*.12)
+				if 6 in u.get("parts",[]):
+					u.salvo=u.get("salvo",0)+1
+					if u.salvo%4==0:
+						target.stun=maxf(1,target.stun)
+						command.effects.append([target.pos,1])
 				u.dealt+=minf(damage,target.hp)
 				target.hp-=damage
 				if target.hp<=0:
@@ -400,6 +416,14 @@ func tick(dt):
 					command.earn(24)
 		if collected>=3:
 			winner=0
+	if endless:
+		if alive[0]==0:
+			winner=1
+		elif alive[1]==0:
+			winner=-1
+			intermission=true
+			cleared+=1
+		return
 	if regicide:
 		var lord=troops.filter(func(u):return u.get("warden",false))[0]
 		if lord.hp<=0:
@@ -507,6 +531,15 @@ func direct_kill(u,target=null):
 		for v in troops:
 			if v.team and v.hp>0 and v.pos.distance_to(target.pos)<=3:
 				v.hp-=22
+	if target!=null and target.get("warden",false):
+		u.chiefs=u.get("chiefs",0)+1
+	if u.get("hunger",false):
+		u.hp=minf(u.max_hp,u.hp+30)
+	if 7 in u.get("parts",[]):
+		for v in troops:
+			if v.team==u.team and v.hp>0:
+				v.hp=minf(v.max_hp,v.hp+14)
+				command.effects.append([v.pos,4])
 	u.kills+=1
 	if not u.team:
 		command.earn(16)
@@ -522,3 +555,35 @@ func direct_kill(u,target=null):
 
 func shielded():
 	return escort_return and troops.any(func(v):return v.team and not v.get("warden",false) and v.hp>0)
+
+func next_wave():
+	if not intermission:
+		return
+	intermission=false
+	hazards.clear()
+	events.clear()
+	next_barrage=elapsed+7
+	energy=minf(100,energy+40)
+	command.threat_time=0
+	command.target_index=-1
+	for u in troops:
+		if u.team:
+			u.max_hp+=18
+			u.arm.hit*=1.10
+			u.pos=Vector2(-14 if cleared%2 else 14,u.spawn.y)
+			u.hp=float(u.max_hp)
+			u.guard=1
+		elif u.hp>0:
+			u.hp=minf(u.max_hp,u.hp+u.max_hp*.3)
+			u.guard=2
+		u.focus=null
+		u.goal=null
+		u.dest=null
+		u.route.clear()
+		u.waypoints.clear()
+		u.stun=0
+		u.venom=0
+		u.exposed=0
+		u.cooldown=0
+		u.reuse=0
+	command.announce("Wave %d   /   Incoming from the "%(cleared+1)+("west" if cleared%2 else "east"))
