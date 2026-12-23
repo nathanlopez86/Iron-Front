@@ -88,57 +88,53 @@ var threat_ring
 const ROLES=["KESTREL    /    +50% opening hit after moving","BASTION    /    22% less damage on hold","BRIAR    /    Leech fangs restore hull","BLOOM    /    Regenerates in combat","HALO    /    Repairs allies within 4.5 m","HARRIER    /    Direct kill grants 3s Surge","RECTOR    /    Direct kill heals nearby Court allies for 20"]
 const CHASSIS=[0,1,4]
 var spread=2
-var sound=AudioStreamPlayer.new()
-const CRUNCH=preload("../assets/explosionCrunch_000.ogg")
-const SLIME=preload("../assets/slime_000.ogg")
-const LANCE=preload("../assets/laserLarge_000.ogg")
-const IMPACT=preload("../assets/impactMetal_000.ogg")
-const SHIELD=preload("../assets/forceField_000.ogg")
-const CACHE=preload("../assets/computerNoise_000.ogg")
-var pulse
-var effect=AudioStreamPlayer.new()
-var stomp=AudioStreamPlayer.new()
+var mix=preload("soundscape.gd").new()
+const CACHE="mechanical1"
+const SHIELD="shield"
 
 func _ready():
 	add_child(world)
 	add_child(cam)
 	add_child(ui)
 	add_child(light)
-	add_child(sound)
+	add_child(mix)
+	mix.setup(cam)
 	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
-	light.rotation_degrees=Vector3(-55,-35,0)
+	light.rotation_degrees=Vector3(-34,-52,0)
 	light.shadow_enabled=true
 	light.light_color=Color("ffe1ba")
-	light.light_energy=1.22
+	light.light_energy=1.68
+	light.shadow_bias=.024
+	light.shadow_normal_bias=.54
+	light.directional_shadow_max_distance=68
+	light.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	light.shadow_blur=1.35
 	var rim=DirectionalLight3D.new()
 	add_child(rim)
 	rim.rotation_degrees=Vector3(-26,141,0)
 	rim.light_color=Color("94bfff")
-	rim.light_energy=1.08
+	rim.light_energy=.49
 	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("08090a")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("b7c4d4")
-	env.ambient_light_energy=0.51
+	env.ambient_light_energy=.38
+	env.sky=Sky.new()
+	var sky_mat=PanoramaSkyMaterial.new()
+	sky_mat.panorama=preload("../assets/warehouse.hdr")
+	sky_mat.energy_multiplier=.48
+	env.sky.sky_material=sky_mat
+	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure=1.12
+	env.adjustment_enabled=true
+	env.adjustment_contrast=1.08
+	env.adjustment_saturation=.86
+	get_viewport().msaa_3d=Viewport.MSAA_2X
 	cam.environment=env
-	var clip=AudioStreamWAV.new()
-	clip.format=AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate=22050
-	var data=PackedByteArray()
-	data.resize(6400)
-	for i in 3200:
-		data.encode_s16(i*2,int(9000*exp(-i/650.0)*(sin(i*0.15-i*i*0.000021)+randf_range(-0.4,0.4))))
-	clip.data=data
-	pulse=clip
-	sound.stream=clip
-	add_child(effect)
-	effect.volume_db=-13
-	add_child(stomp)
-	stomp.stream=IMPACT
-	stomp.volume_db=-21
-	sound.volume_db=-11
 	config.load(SAVE)
+	mix.level=clampi(config.get_value("settings","sound",0),0,2)
 	gore=config.get_value("visuals","gore",true)
 	war.read_data(config)
 	mission=war.stage%6
@@ -203,9 +199,7 @@ func forge(note=""):
 	shake=0.0
 	cam.h_offset=0
 	cam.v_offset=0
-	sound.stop()
-	stomp.stop()
-	effect.stop()
+	mix.stop_all()
 	markers.clear()
 	sim=null
 	clear(ui)
@@ -215,6 +209,17 @@ func forge(note=""):
 	cam.position=Vector3(0,4.9,8)
 	cam.look_at(Vector3.UP*0.64)
 	art.hangar(world)
+	var backdrop=MeshInstance3D.new()
+	backdrop.mesh=QuadMesh.new()
+	backdrop.mesh.size=Vector2(12,10)
+	backdrop.rotation=cam.rotation
+	backdrop.position=Vector3.UP*.64+cam.basis.z*-7
+	backdrop.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bay=ShaderMaterial.new()
+	bay.shader=preload("hangar.gdshader")
+	bay.set_shader_parameter("panorama",preload("../assets/warehouse.hdr"))
+	backdrop.material_override=bay
+	world.add_child(backdrop)
 	shade(0,0,395,810)
 	shade(1043,0,397,810)
 	shade(395,568,648,242)
@@ -223,6 +228,7 @@ func forge(note=""):
 	for r in [1.55,1.88]:
 		art.part(world,Vector3.ZERO,Vector3(r,0.5,r),Art.ICE,3)
 	var row=rows[slot]
+	art.contact(world,3.48)
 	preview=art.model(world,row)
 	preview.contact.connect(footfall)
 	preview.rotation.y=angle+PI
@@ -243,8 +249,9 @@ func forge(note=""):
 	button(46,687,320,"BLOODLINES    /    Relics & Hunts",hall,true)
 	if note!="" or save_error:
 		label_at(435,779,"SAVE FAILED" if save_error else note,15,Art.GOLD)
-	button(46,747,155,"Shadows   "+("ON" if light.shadow_enabled else "OFF"),toggle_light)
-	button(211,747,155,"Gore   "+("ON" if gore else "OFF"),toggle_gore,gore)
+	button(46,747,116,"Shadows "+("ON" if light.shadow_enabled else "OFF"),toggle_light)
+	button(169,747,91,"Gore "+("ON" if gore else "OFF"),toggle_gore,gore)
+	button(267,747,99,["Full mix","Quiet","Muted"][mix.level],cycle_sound)
 	label_at(1072,34,("BLOODLINE" if row[0]>=5 else ("GENOME" if bio else "ASSEMBLY"))+"    /    %02d"%(slot+1),23)
 	var module=row[4] if row.size()>4 else 0
 	var labels=["STRAIN","ORGAN","CARAPACE","METABOLISM","MUTATION"] if bio else ["CHASSIS","WEAPON","PLATING","REACTOR","SPECIALIZATION"]
@@ -352,6 +359,7 @@ func deploy(planning=false):
 	paid=0
 	veins.clear()
 	page="battle"
+	mix.battle()
 	staging=planning
 	pace=1.0
 	groups.clear()
@@ -382,7 +390,11 @@ func deploy(planning=false):
 		world.add_child(node)
 		node.position=point(d.pos)
 		art.part(node,Vector3.UP*0.08,Vector3.ONE*2.6,Art.GOLD,3)
-		art.part(node,Vector3.UP*0.42,Vector3(1.6,0.94,1.6),Color("db9a4c"),9)
+		art.contact(node,2.65)
+		art.part(node,Vector3.UP*.39,Vector3(1.52,.78,1.04),Color("413d36"),4)
+		for x in [-.54,.54]:
+			art.part(node,Vector3(x,.42,0),Vector3(.15,.85,1.1),Color("9f672e"),4)
+		art.part(node,Vector3.UP*.81,Vector3(.55,.06,.13),Art.GOLD)
 		var bar=art.part(node,Vector3.UP*1.3,Vector3(0.01,0.16,0.14),Art.ICE)
 		veins.append([node,bar])
 	cam.size=27
@@ -413,6 +425,7 @@ func deploy(planning=false):
 		u.node=Node3D.new()
 		world.add_child(u.node)
 		u.node.position=point(u.pos)
+		art.contact(u.node,3.2*F.FRAMES[u.row[0]].scale)
 		u.body=art.model(u.node,u.row)
 		u.body.contact.connect(footfall)
 		insignia(u.body,u)
@@ -712,7 +725,8 @@ func _physics_process(dt):
 		aftermath.blast(point(h.pos),h.radius)
 		shake=0.17
 		impact(point(h.pos),tint,h.radius)
-		cue(CRUNCH)
+		mix.play("wreck",point(h.pos),-9,.91,.35)
+		mix.play("crack",point(h.pos),-15)
 	for u in sim.troops:
 		if not u.node.visible:
 			if u.hp<=0:
@@ -724,7 +738,8 @@ func _physics_process(dt):
 		if u.hp<=0:
 			u.node.hide()
 			aftermath.remains(u,dest)
-			cue(SLIME if F.living(u.row) and gore else CRUNCH)
+			if not F.living(u.row):
+				mix.play("wreck",dest,-13,1.15,.28)
 			shake=maxf(0.08,shake)
 			selected.erase(u)
 			continue
@@ -768,8 +783,9 @@ func _physics_process(dt):
 		aftermath.hit(b,point(dir.normalized()),a.row[1]!=0)
 		if not F.living(b.row) or not gore:
 			impact(end,tint,0.4 if a.row[1]==0 else 0.85)
-		if not sound.playing or a.row[1]==1:
-			discharge(a.row,a.body.mass)
+		discharge(a.row,a.body.mass,start)
+		if a.row[1]==2 or not F.living(b.row):
+			mix.play("hit",end,-17,.85,.16)
 	refresh()
 	if sim.intermission:
 		wave_break()
@@ -784,18 +800,13 @@ func pan(delta):
 	cam.position.z=22+clampf(cam.position.z-22+delta.y*1.21,-limit*0.54,limit*0.54)
 
 func footfall(pos,weight):
-	if not stomp.playing:
-		stomp.pitch_scale=0.54/weight
-		stomp.play()
+	mix.play("step" if mix.rng.randf()<.5 else "stride",pos,-21,1./sqrt(weight),.16)
+	if weight>1.15:
+		mix.play("rattle1",pos,-5,.8,.32)
 	if weight<1 and sim!=null:
 		return
 	pos.y=0.04
-	var dust=art.part(world,pos,Vector3.ONE*0.12,Art.STEEL,3)
-	dust.mesh.inner_radius=0.84
-	var t=dust.create_tween()
-	t.tween_property(dust,"scale",Vector3.ONE*weight*0.55,0.23)
-	t.parallel().tween_property(dust,"transparency",1.0,0.23)
-	t.tween_callback(dust.queue_free)
+	art.plume(world,pos,Color("564636"),weight*.56,Art.SMOKE,.31)
 
 func ability(id,map_pos=null):
 	if staging:
@@ -940,13 +951,22 @@ func shade(x,y,w,h):
 	return panel
 
 func cue(clip):
-	effect.stream=clip
-	effect.play()
+	mix.play(clip)
 
-func discharge(row,mass):
-	sound.stream=SLIME if F.organic(row) else [pulse,LANCE,IMPACT][row[1]]
-	sound.pitch_scale=[1.25,0.76,0.87][row[1]]/sqrt(mass)
-	sound.play()
+func discharge(row,mass,pos=Vector3.ZERO):
+	var key=[["burst","cannon","blade"],["fire","crack","swing"],["bow","cannon","blade"]][F.house(row)][row[1]]
+	mix.play(key,pos,-11 if row[1]==1 else -14,1./sqrt(mass),.17)
+	if row[0]>=5:
+		mix.play("swing" if row[1]==2 else "clank1",pos,-18,1.12)
+	elif not F.organic(row):
+		mix.play("lightclunk2",pos,-4,.8)
+
+func cycle_sound():
+	mix.level=(mix.level+1)%3
+	config.set_value("settings","sound",mix.level)
+	persist()
+	forge()
+	cue(CACHE)
 
 func reverse_cycle(event,index):
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:

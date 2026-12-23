@@ -17,7 +17,16 @@ def start():
 def save(name):
  b.ops.object.select_all(action='SELECT')
  b.context.view_layer.objects.active=b.context.selected_objects[0];b.ops.object.join()
- b.ops.export_scene.gltf(filepath=os.path.abspath('assets/'+name+'.glb'),export_yup=True)
+ obj=b.context.object
+ if name in ['templar','siege','abbey','buttress']:
+  bevel=obj.modifiers.new("Edge catches","BEVEL")
+  bevel.width=.016 if name in ['templar','siege'] else .026
+  bevel.use_clamp_overlap=False
+  bevel.segments=3
+  bevel.angle_limit=.68
+  bevel.harden_normals=True
+  obj.modifiers.new("Face weights","WEIGHTED_NORMAL")
+ b.ops.export_scene.gltf(export_apply=True,filepath=os.path.abspath('assets/'+name+'.glb'),export_yup=True)
 def mesh(v,f,mat,smooth=True):
  m=b.data.meshes.new('cast');m.from_pydata([(x,-z,y) for x,y,z in v],[],f);m.update()
  o=b.data.objects.new('cast',m);b.context.collection.objects.link(o)
@@ -32,7 +41,7 @@ def rings(v,n,mat,smooth=True):
    fs.append((a,c,c+n,a+n))
  fs.extend([tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))])
  return mesh(v,fs,mat,smooth)
-def tube(points,rads,mat,n=9,smooth=True):
+def tube(points,rads,mat,n=16,smooth=True):
  path=list(map(Vector,points));v=[];u=Vector((1,0,0))
  for i,p in enumerate(path):
   w=(path[min(len(path)-1,i+1)]-path[max(i-1,0)]).normalized()
@@ -42,7 +51,7 @@ def tube(points,rads,mat,n=9,smooth=True):
    a=2*pi*j/n
    v.append(p+(u*cos(a)+t*sin(a))*rads[i])
  rings(v,n,mat,smooth)
-def oval(p,r,mat,n=14,h=8):
+def oval(p,r,mat,n=22,h=13):
  v=[]
  for i in range(h+1):
   a=pi*(i/h-.5)*.999
@@ -50,7 +59,7 @@ def oval(p,r,mat,n=14,h=8):
    theta=2*pi*j/n
    v.append((p[0]+r[0]*cos(a)*cos(theta),p[1]+r[1]*sin(a),p[2]-r[2]*cos(a)*sin(theta)))
  rings(v,n,mat)
-def plate(x,z,rows,mat,n=12):
+def plate(x,z,rows,mat,n=24):
  v=[]
  for y,w,d,off in rows:
   for j in range(n):
@@ -149,3 +158,41 @@ def monster(bloom):
    oval((0,.18,.73+i*.107),(.46-i*.061,.38-i*.039,.29),5 if i%2 else 4)
  save('oracle' if bloom else 'devourer')
 for heavy in [False,True]:machine(heavy);monster(heavy)
+
+# Ruined chapel sections. Independent pieces fly apart when the cover breaks.
+def block(x,y,z,w,h,d,tilt=0):
+ v=[]
+ for sy in [-1,1]:
+  for sx,sz in [(-1,-1),(-1,1),(1,1),(1,-1)]:
+   v.append((x+sx*w*.5,y+sy*h*.5+sx*tilt,z+sz*d*.5))
+ rings(v,4,7,False)
+start()
+for side in [-1,1]:
+ for j in range(7 if side<0 else 5):
+  block(side*.97,j*.285+.14,0,.59,.278,.54)
+  block(side*.97,j*.285+.14,-.29,.21,.278,.22)
+ for y in [.16,.51,1.27]:
+  block(side*.97,y,0,.73,.105,.78)
+ for k in range(8 if side<0 else 5):
+  a0=k*pi/16;a1=(k+1)*pi/16
+  v=[]
+  for z in [-.24,.24]:
+   for a,r in [(a0,.63),(a0,1.01),(a1,1.01),(a1,.63)]:
+    v.append((side*r*cos(a),1.31+sin(a)*r*1.32,z))
+  obj=rings(v,4,7,False)
+  if side>0:obj.data.flip_normals()
+ for off in [-.19,.19]:
+  tube([(side*.97+off,.1,-.29),(side*.97+off,1.52,-.29)],[.065,.065],7,14)
+for k in range(4):
+ block(-.99,2.06+.13*k,0,.57-.1*k,.12,.63-.11*k)
+save('abbey')
+start()
+for j in range(5):
+ for k in range(3 if j<2 else 2 if j<4 else 1):
+  block(.49*k-.51+.09*(j%2),.155+j*.295,0,.485,.29,.45,random.uniform(-.035,.035))
+for k in range(2):
+ block(-.5,.26+k*.76,0,.57,.094,.66)
+for k in range(34):
+ p=(random.uniform(-.88,.83),random.uniform(-.07,.04),random.uniform(-.56,.54))
+ oval(p,(random.uniform(.07,.34),random.uniform(.11,.24),random.uniform(.07,.22)),7,7,4)
+save('buttress')

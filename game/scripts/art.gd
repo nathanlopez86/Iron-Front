@@ -66,7 +66,7 @@ func part(parent,p,size,color,kind=0):
 		m.ring_segments=6
 	else:
 		m=CylinderMesh.new()
-		m.radial_segments=6 if kind==2 else 24
+		m.radial_segments=18 if kind==2 else 32
 		m.top_radius=0.04 if kind==2 else 0.5
 		m.height=1
 	if not materials.has(color):
@@ -91,56 +91,81 @@ func part(parent,p,size,color,kind=0):
 	parent.add_child(n)
 	return n
 
+var shadow_mat
+func contact(parent,radius):
+	if not shadow_mat:
+		shadow_mat=ShaderMaterial.new()
+		shadow_mat.shader=preload("occlusion.gdshader")
+	var n=MeshInstance3D.new()
+	n.mesh=PlaneMesh.new()
+	n.mesh.size=Vector2.ONE*radius
+	n.material_override=shadow_mat
+	n.position.y=.018
+	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(n)
+	return n
+
+const RUINS=[preload("../assets/abbey.glb"),preload("../assets/buttress.glb")]
 func field(parent,rocks=preload("arena.gd").ROCKS):
-	part(parent,Vector3(0,-0.34,0),Vector3(38,0.6,24),DARK)
-	var ground=part(parent,Vector3(0,-0.06,0),Vector3(39,0.12,24),STEEL)
-	var terrain=StandardMaterial3D.new()
-	texture(terrain,true)
-	terrain.albedo_color=Color("41516a")
+	var ground=MeshInstance3D.new()
+	ground.mesh=PlaneMesh.new()
+	ground.mesh.size=Vector2(44,28)
+	parent.add_child(ground)
+	var terrain=ShaderMaterial.new()
+	terrain.shader=preload("basin.gdshader")
+	terrain.set_shader_parameter("aerial",preload("../assets/causeway.png"))
+	terrain.set_shader_parameter("grit",preload("../assets/rocky_terrain_02Diffuse.jpg"))
+	terrain.set_shader_parameter("bumps",preload("../assets/rocky_terrain_02nor_gl.jpg"))
 	ground.material_override=terrain
-	var rock_mat=StandardMaterial3D.new()
-	rock_mat.albedo_color=Color("393e49")
-	rock_mat.albedo_texture=preload("../assets/textures/moon_rock_03_diff_1k.jpg")
-	rock_mat.normal_enabled=true
-	rock_mat.normal_texture=preload("../assets/textures/moon_rock_03_nor_gl_1k.jpg")
-	for i in 26:
-		var stone=ROCK.instantiate()
-		parent.add_child(stone)
-		stone.find_children("*","MeshInstance3D",true,false)[0].material_override=rock_mat
-		stone.position=Vector3((i%13-6)*3.3,-0.44,(-12 if i<13 else 12)+sin(i)*0.43)
-		stone.scale=Vector3.ONE*(37+cos(i*8)*11)
-		stone.rotation.y=i*2.3
-	for s in [-1,1]:
-		for j in range(-9,10):
-			part(parent,Vector3(j*2,0.014,s*10.81),Vector3(1.83,0.03,0.055),STEEL)
-		for j in range(-5,6):
-			part(parent,Vector3(17.3*s,0.014,j*2),Vector3(0.06,0.03,1.3),ICE if s<0 else FIRE)
-		for j in 14:
-			part(parent,Vector3(s*(j+2.5),0.012,0),Vector3(0.51,0.024,0.068),STEEL)
-		for j in 9:
-			var p=Vector3(s*(19.3+sin(j)*0.64),-1.1,2.44*(j-4))
-			part(parent,p,Vector3(2.67,4.3+cos(j*1.3)*1.6,2.83),STEEL,6)
-			part(parent,p+Vector3.UP*1.85,Vector3(1.8,1.64,1.8),STEEL,5)
-		part(parent,Vector3(s*19,1.6,0),Vector3(5,5,1.8),BONE,7).rotation.y=PI/2
+	var stone=ShaderMaterial.new()
+	stone.shader=preload("masonry.gdshader")
+	stone.set_shader_parameter("rock",preload("../assets/textures/moon_rock_03_diff_1k.jpg"))
+	stone.set_shader_parameter("grit",preload("../assets/rocky_terrain_02Diffuse.jpg"))
+	for i in 2:
+		if not meshes.has(20+i):
+			var scene=RUINS[i].instantiate()
+			meshes[20+i]=scene.find_children("*","MeshInstance3D",true,false)[0].mesh
+			scene.free()
+	var rng=RandomNumberGenerator.new()
+	rng.seed=7734
+	for side in [-1,1]:
+		for j in 21:
+			var p=Vector3(side*rng.randf_range(18.6,20.7),-.25,rng.randf_range(-11,11))
+			var rock=ROCK.instantiate()
+			parent.add_child(rock)
+			for surface in rock.find_children("*","MeshInstance3D",true,false):
+				surface.material_override=stone
+			rock.position=p
+			rock.scale=Vector3.ONE*rng.randf_range(8,35)
+			rock.rotation.y=j*2.11
+			contact(parent,3.2).position=p+Vector3.UP*.27
+		for j in 5:
+			ruin(parent,Vector3(side*19.8,0,j*5-10),PI/2+side*.27,1.6,0,stone)
 	var towers={}
 	for rock in rocks:
 		var tower=Node3D.new()
 		parent.add_child(tower)
 		tower.position=Vector3(rock.x,0,rock.y)
 		towers[rock]=tower
-		var p=Vector3.ZERO
-		part(tower,p+Vector3.UP*0.54,Vector3(2.9,1.08,2.9),STEEL,4)
-		part(tower,p+Vector3.UP*1.12,Vector3(2.88,1.77,2.88),BONE,6)
-		for j in [-1,1]:
-			part(tower,p+Vector3(j,1.57,0),Vector3(0.65,2.96,0.65),STEEL,8)
-			part(tower,p+Vector3(0,1.17,j),Vector3(2.8,1.23,0.31),Color("61584e"),4)
-			for i in 3:
-				part(tower,p+Vector3(i-1,1.36,j*1.2),Vector3(0.24,2.61,0.25),STEEL,4)
-				part(tower,p+Vector3(i-1,2.94,j*1.2),Vector3(0.24,0.74,0.25),Color("907250"),2)
-			part(tower,p+Vector3(j,3.06,0),Vector3(0.44,0.19,0.44),GOLD,1)
-			part(tower,p+Vector3(j,3.64,0),Vector3(0.63,1.1,0.63),STEEL,2)
-
+		tower.rotation.y=rng.randf_range(-.7,.7)
+		contact(tower,4.9)
+		ruin(tower,Vector3(0,0,-.45),0,1.04,0,stone)
+		ruin(tower,Vector3(.91,0,.48),1.5,.91,1,stone)
+		ruin(tower,Vector3(-.75,0,.81),.1,.84,1,stone)
+		for i in 3:
+			ruin(tower,Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1)),rng.randf_range(0,6),.43,1,stone)
+		for side in [-1,1]:
+			part(tower,Vector3(.97*side,1.04,-.03),Vector3(.08,.82,.09),GOLD,4)
 	return towers
+
+func ruin(parent,p,angle,factor,kind,mat):
+	var n=MeshInstance3D.new()
+	n.mesh=meshes[20+kind]
+	n.material_override=mat
+	n.position=p
+	n.rotation.y=angle
+	n.scale=Vector3.ONE*factor
+	parent.add_child(n)
 
 func model(parent,row):
 	var rig=preload("court.gd").new() if row[0]>=5 else preload("rig.gd").new()

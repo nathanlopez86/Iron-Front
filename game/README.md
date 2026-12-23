@@ -1,7 +1,15 @@
-# Iron Front • Bloodlines & Relics
+# Iron Front • Ashfall
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.
+
+## Ashfall
+
+Choose **Stride** or **Fire** in the Forge to audition the selected loadout. Click **Full mix** beside Gore to cycle through Quiet (6 dB lower), Muted and Full mix. The setting is saved. Zoom with the wheel in a battle to inspect chipped masonry, metal wear and the wet causeway surface. Shadows can be switched off in the Forge.
+
+The battlefield blends a fixed aerial image with normal detail and view-dependent highlights. Puddles and cracks are cosmetic. The destructible walls, units, salvage and combat effects are rendered live. The same underlying ground image appears across layouts. Character rigs remain stylized. Laptop GPU performance and Windows audio output need hardware testing.
+
+To record an eight-second automated match excerpt from the game directory, run `godot --write-movie Front.avi --fixed-fps 24 -s tests/presentation.gd` with a display. This uses its own save file.
 
 ## Bloodlines & Relics
 

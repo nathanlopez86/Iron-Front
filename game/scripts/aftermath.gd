@@ -192,6 +192,8 @@ func throw_piece(mesh,velocity,floor_height):
 func demolish(tower):
 	var pos=tower.position
 	for part in tower.get_children():
+		if part.mesh is PlaneMesh:
+			continue
 		part.reparent(self)
 		part.material_override=matte(soot)
 		var offset=part.position-pos

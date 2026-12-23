@@ -9,7 +9,7 @@ var arms=[]
 
 # Cross sections run from sole to crown. Each defines elevation, width,
 # depth and forward offset. Use shared geometry for matching pieces.
-func shell(parent,pos,rings,tint,count=14):
+func shell(parent,pos,rings,tint,count=28):
 	var key=str(rings,count)
 	if not art.meshes.has(key):
 		var st=SurfaceTool.new()
