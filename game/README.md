@@ -1,3 +1,11 @@
+# Iron Front • Crucible
+
+Choose your army in **Forge**, open **Crucible**, then pick **Plan deployment** on one of three routes. Press **Enter** after positioning your troops. Each card combines an objective, enemy condition and immediate power. Hover over earlier picks to review them. Try Storm echo with Thunderhead for a repeated stunning strike.
+
+Win five battles to earn a crown. In the finale concentrate on the Sovereign, whose escorts return. Keep Sprint ready for the barrage at half hull. A clear pays 8 extra alloy and 4 cores. Open **Power archive** after a clear to pin a discovered power for the first offer of future runs. You still have to choose its route.
+
+Each faction remembers its own checkpoint. Defeat preserves earlier powers. Refit in Forge and retry. Choose difficulty before your first win. Higher tiers increase enemy hull and damage and pay extra alloy per victory.
+
 # Iron Front • Long War
 
 Choose **Battles → Long War**, set your deployment, then press **Enter**. Hold sectors A, B and C. Each controlled, uncontested sector pays one point per second. First to 300 wins. After seven minutes the higher score wins, with equal scores drawn. Losing all units without a queued replacement ends the battle immediately.

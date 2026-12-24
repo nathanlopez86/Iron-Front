@@ -151,6 +151,7 @@ func signature(arena,u,enemy_cast=false):
 	if arena.plan==3:
 		u.boost=maxf(u.boost,3)
 	casts+=1
+	if arena.trial: arena.trial.signature(arena,u)
 	earn(12)
 	announce("%s   /   %d affected"%[SKILLS[kind],targets.size()])
 	return true

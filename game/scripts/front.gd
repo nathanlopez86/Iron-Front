@@ -10,6 +10,9 @@ var intel
 var intel_text
 var enemy_range
 var home_mode=[]
+const Trial=preload("crucible.gd")
+var crucible=Trial.new()
+var trial_label
 var boss_info
 var boss_meter
 var war=Career.new()
@@ -163,6 +166,7 @@ func _ready():
 	rift.read(config)
 	march.read(config)
 	legacy.read(config)
+	crucible.read(config)
 	wave=config.get_value("career","wins",0)
 	forge()
 
@@ -205,6 +209,7 @@ func button(x,y,w,title,action,active=false):
 	return b
 
 func forge(note=""):
+	crucible.active={}
 	endless=false
 	interval.clear()
 	march.active=-1
@@ -437,7 +442,9 @@ func deploy(planning=false):
 	site_models.clear()
 	allies.clear()
 	persist()
-	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode in [3,4],court_enemy and mission<0,march.sites[march.active].foe if march.active>=0 else legacy.hunt,march.terrain() if march.active>=0 else null)
+	var foe=march.sites[march.active].foe if march.active>=0 else legacy.hunt
+	if not crucible.active.is_empty(): foe=crucible.active.enemy
+	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode in [3,4],court_enemy and mission<0,foe,march.terrain() if march.active>=0 else null)
 	for i in rows.size():
 		war.apply_to(sim.troops[i],pilot(i))
 		legacy.outfit(sim.troops[i])
@@ -449,6 +456,7 @@ func deploy(planning=false):
 			if not unit.team:
 				unit.arm.pierce+=3
 	march.outfit(sim,F.house(rows[0]))
+	if not crucible.active.is_empty(): crucible.outfit(sim)
 	if legacy.hunt>=0:
 		legacy.prepare(sim)
 	if rift.active:
@@ -1016,6 +1024,7 @@ func switch_house():
 func persist():
 	march.write(config)
 	legacy.write(config)
+	crucible.write(config)
 	rift.write(config)
 	if rift.active and not staging:
 		config.set_value("rift","depth",0)
@@ -1083,6 +1092,7 @@ func toggle_light():
 	settings()
 
 func mission_name():
+	if not crucible.active.is_empty(): return "Crucible %d"%(crucible.active.stage+1)
 	if endless:
 		return "Last watch"
 	if training:
@@ -1309,6 +1319,7 @@ func finish_sortie():
 	if win:
 		wave+=1
 		config.set_value("career","wins",wave)
+	var in_trial=sim.trial!=null
 	var achieved=sim.command.completed(sim,bid)
 	var key=mission_name()
 	legacy.settle(sim,key)
@@ -1322,7 +1333,7 @@ func finish_sortie():
 	if achieved:
 		result.cores+=1
 		war.shards+=1
-		if site<0 and not hunting and not survival:
+		if site<0 and not hunting and not survival and not in_trial:
 			war.medals[key]=war.medals.get(key,0)|(1<<bid)
 	if win:
 		war.records[key]=minf(war.records.get(key,INF),sim.elapsed)
@@ -1338,6 +1349,17 @@ func finish_sortie():
 		result.alloy+=extra[0]
 		result.cores+=extra[1]
 		war.shards+=extra[1]
+		restore_mode()
+	var trial_summary=""
+	if in_trial:
+		if win:
+			var tier=crucible.state(crucible.active.house).tier
+			var finale=crucible.active.stage==Trial.LENGTH-1
+			result.alloy+=tier+(8 if finale else 0)
+			if finale:
+				result.cores+=4
+				war.shards+=4
+		trial_summary=crucible.finish(win,sim.elapsed)
 		restore_mode()
 	ore+=result.alloy
 	report=result
@@ -1369,7 +1391,10 @@ func finish_sortie():
 		label_at(290,y,str(rec[3]),21)
 		label_at(509,y,"+%d XP"%rec[1],21)
 		label_at(755,y,"Lv. %d   %s"%[war.level(rec[0]),"  +1 SKILL POINT" if rec[2] else ""],19,Art.GOLD if rec[2] else Art.BONE)
-	if sim.industry:
+	if in_trial:
+		label_at(55,649,trial_summary,18,Menus.HONEY)
+		label_at(55,674,"Power triggers   %d     •     "%crucible.procs+field_tip(),15,Menus.AQUA)
+	elif sim.industry:
 		label_at(55,653,"Built %d units    •    Raids %d    •    Bonuses %d    •    Enemy rebuilds %d"%[sim.industry.built,sim.industry.raids,sim.industry.claimed,sim.industry.replacements],19,Art.GOLD)
 	elif survival:
 		label_at(55,653,"Waves cleared   %d    /    Faction best   %d    •    Wave bonuses included above"%[sim.cleared,legacy.waves[F.house(rows[0])]],19,Art.GOLD)
@@ -1393,11 +1418,13 @@ func finish_sortie():
 		relay=mode==1
 		label_at(55,653,"Unlocked    /    "+mission_name(),21,Art.GOLD)
 	else:
-		label_at(55,653,"Victory secured. Try another medal or refit your wing." if win else "XP banked. Try splitting your wing to hit from two sides.",19)
+		label_at(55,653,field_tip(),18,Menus.AQUA)
 	button(55,710,300,"Spend XP and cores",workshop,true)
 	button(376,710,300,"Review war map",map_page)
 	button(697,710,300,"Upgrade chassis",forge)
-	if survival:
+	if in_trial:
+		button(1020,710,350,"Choose next route" if win else "Review routes",trial_page,true)
+	elif survival:
 		button(1020,710,350,"Last watch    /    Try again",hall.bind(3),true)
 	elif hunting:
 		button(1020,710,350,"Return to hunts",hall.bind(3),true)
@@ -1535,6 +1562,9 @@ func start_combat():
 	refresh()
 
 func battle_controls():
+	if sim.trial:
+		shade(18,103,223,76+26*crucible.active.stage)
+		trial_label=label_at(31,115,"",15,Menus.AQUA)
 	dash_ready=0.
 	dash_button=button(26,600,179,"D   Sprint",arm_dash)
 	dash_button.tooltip_text="Click, then pick a destination. Or press D to sprint to the cursor. Recover for 16 seconds."
@@ -1655,9 +1685,19 @@ func refresh_command():
 			warning.text="Hold flanks for 2s. Center opens at 18s. Interrupt enemy raids before 10s."
 		if c.ttl>0:
 			warning.text=c.message
-		if bid==1 and not sim.industry and not training and legacy.hunt<0 and not endless:
+		if sim.trial:
+			var pick=crucible.active
+			info.text=Trial.POWERS[pick.power][0]+"    •    "+Trial.POWERS[pick.power][1].replace("\n"," ")+"    /    "+Cmd.TERMS[bid]
+			warning.text=Trial.FOES[pick.rule][0]+"    •    "+Trial.FOES[pick.rule][1].replace("\n"," ")
+		if bid==1 and not sim.trial and not sim.industry and not training and legacy.hunt<0 and not endless:
 			info.text+="    •    Hit from two sides or expose a target with X."
 		return
+	if sim.trial:
+		var pick=crucible.active
+		var list=["TRIGGERS     %d"%crucible.procs]
+		for id in crucible.state(pick.house).powers+[pick.power]:
+			list.append("•   "+Trial.POWERS[id][0])
+		trial_label.text="\n".join(list)
 	dash_button.disabled=sim.elapsed<dash_ready or selected.is_empty()
 	dash_button.text="Sprint   %ds"%ceili(dash_ready-sim.elapsed) if sim.elapsed<dash_ready else "D   Sprint"
 	var ready=c.momentum>=100 and c.reserve.is_empty()
@@ -2298,13 +2338,64 @@ func sprint(dest=null):
 		return
 	targeting=false
 	picking_dash=false
-	dash_ready=sim.elapsed+16.
+	dash_ready=sim.elapsed+(7. if sim.trial and crucible.has_power(10) else 16.)
 	for h in sim.hazards:
 		if h.team and h.time<=1.5:
 			h.dodging=selected.filter(func(u):return u.hp>0 and u.pos.distance_to(h.pos)<=h.radius)
 	order(dest,null)
 	for u in selected:
 		u.dash_until=sim.elapsed+1.6
+		if sim.trial and crucible.has_power(1):
+			crucible.procs+=1
+			crucible.barrier(sim,u,3.)
 		art.plume(world,point(u.pos),Art.ICE,1.25,Art.SMOKE,.4)
 	cue(SHIELD)
 	refresh()
+
+func trial_page():
+	if sim!=null: forge()
+	Menus.trial_routes(self)
+
+func change_tier():
+	var r=crucible.state(F.house(rows[0]))
+	if not r.powers.is_empty(): return
+	r.tier=(r.tier+1)%3
+	persist()
+	trial_page()
+
+func launch_trial(index):
+	if page!="crucible" or not F.valid(rows): return
+	home_mode=[mission,mode,relay]
+	crucible.start(F.house(rows[0]),index)
+	mission=-1
+	mode=2 if crucible.active.mode==4 else crucible.active.mode
+	relay=mode==1
+	bid=1
+	prepare()
+
+func field_tip():
+	if sim.winner==0:
+		var star=allies[0]
+		for u in allies:
+			if u.dealt>star.dealt: star=u
+		return "%s led weapon damage with %d. Try a different loadout to beat that mark."%[unit_title(star),roundi(star.dealt)]
+	if sim.salvage:
+		return "You banked %d caches. Send two scouts wide and regroup before the center opens."%sim.collected
+	if sim.relay:
+		return "Relay time   %ds vs %ds. Press F to follow the moving beacon."%sim.score
+	if sim.conquest:
+		return "Captured %d sectors. Split into two groups to contest two circles."%sim.command.captures
+	if sim.regicide:
+		return "Break the escort shield, then save a sprint for the Sovereign’s half-hull barrage."
+	if sim.command.casts==0: return "No signatures used. Select a veteran in range and press X."
+	return "Try a stun with X just before your strike lands for 50% extra damage."
+
+func trial_archive():
+	Menus.archive(self)
+
+func pin_power(id):
+	var r=crucible.state(F.house(rows[0]))
+	if page!="archive" or r.clears<1 or not r.powers.is_empty() or not (r.archive & (1<<id)): return
+	r.pinned=-1 if r.pinned==id else id
+	persist()
+	trial_page()

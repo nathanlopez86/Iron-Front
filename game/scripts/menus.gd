@@ -15,9 +15,9 @@ static func line(g,x,y,w,color):
 static func bar(g,active):
 	g.shade(0,0,1440,79).color=INK
 	g.label_at(34,20,"IRON FRONT",27,HONEY)
-	var links=[["FORGE",g.forge],["BATTLES",g.battles],["BLOODLINES",g.hall],["SETTINGS",g.settings]]
+	var links=[["FORGE",g.forge],["BATTLES",g.battles],["BLOODLINES",g.hall],["SETTINGS",g.settings],["CRUCIBLE",g.trial_page]]
 	for i in links.size():
-		var b=g.button(305+173*i,17,164,links[i][0],links[i][1],i==active)
+		var b=g.button(232+162*i,17,154,links[i][0],links[i][1],i==active)
 		b.add_theme_font_size_override("font_size",15)
 	g.label_at(1080,26,"%d  ALLOY      •      %d  CORES"%[g.ore,g.war.shards],17,AQUA)
 	line(g,0,77,1440,Color("30414e"))
@@ -53,7 +53,8 @@ static func battles(g):
 		copy.size=Vector2(380,92)
 		var b=g.button(x+21,y+167,388,c[0]+"     →",c[3],not i)
 		b.disabled=not valid and i in [0,5]
-	g.label_at(57,746,"Select a battle to begin deployment." if valid else "Over budget. Return to the Forge and reduce your wing to 600 points.",18,AQUA if valid else Art.FIRE)
+	g.label_at(57,746,"Five battles. Stack powers and challenge the Sovereign." if valid else "Return to the Forge and reduce your wing to 600 points.",18,AQUA if valid else Art.FIRE)
+	g.button(964,730,408,"CRUCIBLE    →",g.trial_page,true)
 
 static func settings(g):
 	screen(g,"settings",3,"Settings & controls","Changes are saved automatically.")
@@ -127,3 +128,77 @@ static func parts(g,index,title):
 			var l=g.label_at(columns[k],y+(6 if k==0 and detail!="" else 17),values[k],18,Art.FIRE if k==1 and total>600 else (HONEY if current else Art.BONE))
 			l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	g.label_at(57,746,"Budget limit    600 points      •      Red totals require a cheaper item elsewhere before deployment.",17,MUTED)
+
+static func trial_routes(g):
+	var t=g.crucible
+	var h=F.house(g.rows[0])
+	var r=t.state(h)
+	var stage=r.powers.size()
+	var heading="The Sovereign" if stage==4 else "Choose a route"
+	screen(g,"crucible",4,heading,"%s     /     Battle %d of 5     •     Crowns %d     •     Powers discovered %d / 12"%[F.HOUSES[h],stage+1,r.clears,String.num_int64(r.archive,2).count("1")])
+	var tier=g.button(907,119,244,t.TIERS[r.tier]+("    ⇄" if stage==0 else "    •    Locked"),g.change_tier)
+	tier.disabled=stage>0
+	tier.tooltip_text="Choose before battle one. Each tier gives enemies +15% hull and +12% damage. Each win pays +1 extra alloy per tier."
+	for j in 5:
+		var x=56+268*j
+		var cleared=j<stage
+		var tint=AQUA if cleared else (HONEY if j==stage else MUTED)
+		line(g,x,212,254,tint)
+		var power=t.POWERS[r.powers[j]] if cleared else []
+		var text=power[0] if cleared else ("Sovereign" if j==4 else "Draft %d"%(j+1))
+		var tag=g.label_at(x,225,"%02d    %s"%[j+1,text],17,tint)
+		if cleared:
+			tag.mouse_filter=Control.MOUSE_FILTER_STOP
+			tag.tooltip_text=power[1]
+	g.label_at(56,273,"Slay the Sovereign for 8 bonus alloy and 4 cores. Dodge the barrage at half hull." if stage==4 else "Your chosen power works immediately. Win to keep it for this run. Losing preserves earlier victories.",18)
+	var i=0
+	for pick in t.offers(h):
+		var x=56+i*448
+		g.shade(x,323,429,363).color=PANEL
+		line(g,x,323,429,[AQUA,HONEY,Color("e48870")][pick.enemy])
+		g.label_at(x+24,343,F.HOUSES[pick.enemy].to_upper(),15,MUTED)
+		g.label_at(x+24,373,t.OBJECTIVES[pick.mode],24)
+		g.label_at(x+24,417,t.FOES[pick.rule][0],18,Color("f3987e"))
+		g.label_at(x+24,445,t.FOES[pick.rule][1],16)
+		line(g,x+24,502,378,Color("334351"))
+		g.label_at(x+24,515,t.POWERS[pick.power][0],20,HONEY)
+		g.label_at(x+24,550,t.POWERS[pick.power][1],17)
+		if PARTNERS[pick.power] in r.powers:
+			g.label_at(x+24,593,"Pairs with "+t.POWERS[PARTNERS[pick.power]][0],15,AQUA)
+		elif stage==0 and r.pinned==pick.power:
+			g.label_at(x+24,593,"Pinned opening power",15,AQUA)
+		g.button(x+23,619,382,"Plan deployment   →" if F.valid(g.rows) else "Refit over-budget wing",g.launch_trial.bind(i),true).disabled=not F.valid(g.rows)
+		i+=1
+	var history="Each faction has a separate checkpoint. Return to the Forge to change your army."
+	if r.clears>0:
+		var names=[]
+		for id in r.last: names.append(t.POWERS[id][0])
+		history="Last crown    /    "+"   +   ".join(names)
+	g.label_at(56,711,history,16,AQUA)
+	g.label_at(56,750,"Winning battle time    %.1fs      •      Defeats this run    %d      •      Best clear    %s"%[r.duration,r.losses,"%.1fs"%r.best if r.best>0 else "Unclaimed"],16,MUTED)
+	g.button(1094,724,290,"Power archive   →",g.trial_archive)
+
+const PARTNERS=[7,5,3,2,9,8,4,0,5,8,1,9]
+
+static func archive(g):
+	var t=g.crucible
+	var h=F.house(g.rows[0])
+	var r=t.state(h)
+	var ready=r.clears>0 and r.powers.is_empty()
+	var tip="Pin one discovered power to guarantee it on the first route of future runs." if ready else ("Finish this run to change your pin." if r.clears else "Win a crown to pin a discovered power to the opening draft.")
+	screen(g,"archive",4,"Power archive",F.HOUSES[h]+"    /    "+tip)
+	g.button(910,119,244,"←   Routes",g.trial_page,true)
+	for id in t.POWERS.size():
+		var x=56+448*(id%3)
+		var y=211+146*floori(id/3.)
+		var known=r.archive & (1<<id)
+		var tint=HONEY if id==r.pinned else (AQUA if known else MUTED)
+		g.shade(x,y,429,135).color=PANEL
+		line(g,x,y,429,tint)
+		g.label_at(x+15,y+10,t.POWERS[id][0],20,tint)
+		g.label_at(x+15,y+43,t.POWERS[id][1],15)
+		g.label_at(x+15,y+99,"Pairs with "+t.POWERS[PARTNERS[id]][0],15,MUTED)
+		if ready and known:
+			g.button(x+316,y+75,101,"Unpin" if id==r.pinned else "Pin",g.pin_power.bind(id),id==r.pinned)
+		else:
+			g.label_at(x+313,y+99,"Pinned" if id==r.pinned else ("Found" if known else "Unclaimed"),15,tint)

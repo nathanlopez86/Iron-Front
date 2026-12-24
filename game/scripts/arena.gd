@@ -7,6 +7,7 @@ const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vecto
 var evasions=0
 var command=preload("command.gd").new()
 var industry=null
+var trial=null
 var conquest=false
 var regicide=false
 var endless=false
@@ -48,6 +49,9 @@ func cast(id,p,group):
 		return false
 	if id==1:
 		hazards.append({pos=p,time=1.25,team=0,radius=3.6,power=65 if shells>0 else 39})
+		if trial and trial.has_power(0):
+			trial.procs+=1
+			hazards.append({pos=p,time=2.45,team=0,radius=3.6,power=hazards.back().power*.5})
 		if shells>0:
 			shells-=1
 			command.announce("Siege shell fired   /   %d remaining"%shells)
@@ -55,7 +59,11 @@ func cast(id,p,group):
 		if group.is_empty():
 			return false
 		for u in group:
-			if id==0:
+			if trial and id==0:
+				trial.barrier(self,u,4.)
+			elif trial:
+				trial.surge(self,u,5.)
+			elif id==0:
 				u.guard=4.0
 			else:
 				u.boost=5.0
@@ -104,6 +112,9 @@ func tactics(dt):
 							command.earn(20)
 							command.announce("Shatter   /   Strike hit a stunned foe for +50%")
 						command.strike_damage+=minf(u.hp,hit)
+						if trial and trial.has_power(7) and u.hp>hit:
+							trial.procs+=1
+							u.stun=maxf(u.stun,2.)
 					elif u.guard>0:
 						command.blocked+=23-hit
 						command.earn(12)
@@ -114,6 +125,9 @@ func tactics(dt):
 					energy=minf(100.,energy+15.)
 					command.earn(15)
 					evasions+=1
+					if trial and trial.has_power(10):
+						shells+=1
+						trial.procs+=1
 					command.announce("Clean escape   •   +15 charge and +15 reserve")
 					for runner in escaped:
 						command.effects.append([runner.pos,4])
@@ -281,6 +295,7 @@ func tick(dt):
 	if conquest or escort_return:
 		reinforce(dt)
 	command.update(self,dt)
+	if trial: trial.step(self,dt)
 	if industry:
 		industry.update(self,dt)
 	tactics(dt)
@@ -366,6 +381,9 @@ func tick(dt):
 				if target.guard>0:
 					if u.team:
 						command.blocked+=damage*0.75*0.19
+						if trial and trial.has_power(2):
+							trial.procs+=1
+							u.exposed=maxf(u.exposed,4.)
 					damage*=0.25
 				if target.row[0]==1 and target.hold:
 					damage*=0.78
@@ -375,6 +393,9 @@ func tick(dt):
 				damage*=0.19 if u.team else 0.25
 				if not u.team:
 					damage*=command.amplify(u,target)
+					if trial and trial.has_power(3) and target.exposed>0:
+						damage*=1.5
+						trial.procs+=1
 					if troops.any(func(v):return v.get("commander",false) and v.hp>0 and v.pos.distance_to(u.pos)<=5):
 						damage*=1.1
 					if 8 in u.get("parts",[]) and target.hp<target.max_hp*.3:
@@ -596,6 +617,7 @@ func reinforce(dt):
 			command.announce("Reinforcements have arrived")
 
 func direct_kill(u,target=null):
+	if trial and not u.team: trial.kill(self,u,target)
 	if not u.team and plan==2 and target!=null:
 		command.effects.append([target.pos,2])
 		for v in troops:
