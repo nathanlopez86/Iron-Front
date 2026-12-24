@@ -174,7 +174,7 @@ func phase(a):
 func settle(a,key):
 	var win=a.winner==0
 	var house=F.house(a.troops[0].row)
-	var enemy=F.house(a.troops.back().row)
+	var enemy=F.house(a.troops.filter(func(u):return u.team)[0].row)
 	var amount=(3 if win else 1)+mini(2,a.collected)
 	if a.endless:
 		waves[house]=maxi(waves[house],a.cleared)
@@ -195,7 +195,7 @@ func settle(a,key):
 	insight[house]+=xp
 	loot="+%d %s   /   +%d insight"%[amount,MATS[enemy],xp]+extra
 	for u in a.troops:
-		if u.team:
+		if u.team or u.get("recruit",false):
 			continue
 		var b=logbook(u.veteran)
 		b.battles+=1

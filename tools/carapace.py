@@ -157,7 +157,8 @@ def monster(bloom):
   for i in range(5):
    oval((0,.18,.73+i*.107),(.46-i*.061,.38-i*.039,.29),5 if i%2 else 4)
  save('oracle' if bloom else 'devourer')
-for heavy in [False,True]:machine(heavy);monster(heavy)
+if __name__=="__main__":
+ for heavy in [False,True]:machine(heavy);monster(heavy)
 
 # Ruined chapel sections. Independent pieces fly apart when the cover breaks.
 def block(x,y,z,w,h,d,tilt=0):
@@ -166,33 +167,34 @@ def block(x,y,z,w,h,d,tilt=0):
   for sx,sz in [(-1,-1),(-1,1),(1,1),(1,-1)]:
    v.append((x+sx*w*.5,y+sy*h*.5+sx*tilt,z+sz*d*.5))
  rings(v,4,7,False)
-start()
-for side in [-1,1]:
- for j in range(7 if side<0 else 5):
-  block(side*.97,j*.285+.14,0,.59,.278,.54)
-  block(side*.97,j*.285+.14,-.29,.21,.278,.22)
- for y in [.16,.51,1.27]:
-  block(side*.97,y,0,.73,.105,.78)
- for k in range(8 if side<0 else 5):
-  a0=k*pi/16;a1=(k+1)*pi/16
-  v=[]
-  for z in [-.24,.24]:
-   for a,r in [(a0,.63),(a0,1.01),(a1,1.01),(a1,.63)]:
-    v.append((side*r*cos(a),1.31+sin(a)*r*1.32,z))
-  obj=rings(v,4,7,False)
-  if side>0:obj.data.flip_normals()
- for off in [-.19,.19]:
-  tube([(side*.97+off,.1,-.29),(side*.97+off,1.52,-.29)],[.065,.065],7,14)
-for k in range(4):
- block(-.99,2.06+.13*k,0,.57-.1*k,.12,.63-.11*k)
-save('abbey')
-start()
-for j in range(5):
- for k in range(3 if j<2 else 2 if j<4 else 1):
-  block(.49*k-.51+.09*(j%2),.155+j*.295,0,.485,.29,.45,random.uniform(-.035,.035))
-for k in range(2):
- block(-.5,.26+k*.76,0,.57,.094,.66)
-for k in range(34):
- p=(random.uniform(-.88,.83),random.uniform(-.07,.04),random.uniform(-.56,.54))
- oval(p,(random.uniform(.07,.34),random.uniform(.11,.24),random.uniform(.07,.22)),7,7,4)
-save('buttress')
+if __name__=="__main__":
+ start()
+ for side in [-1,1]:
+  for j in range(7 if side<0 else 5):
+   block(side*.97,j*.285+.14,0,.59,.278,.54)
+   block(side*.97,j*.285+.14,-.29,.21,.278,.22)
+  for y in [.16,.51,1.27]:
+   block(side*.97,y,0,.73,.105,.78)
+  for k in range(8 if side<0 else 5):
+   a0=k*pi/16;a1=(k+1)*pi/16
+   v=[]
+   for z in [-.24,.24]:
+    for a,r in [(a0,.63),(a0,1.01),(a1,1.01),(a1,.63)]:
+     v.append((side*r*cos(a),1.31+sin(a)*r*1.32,z))
+   obj=rings(v,4,7,False)
+   if side>0:obj.data.flip_normals()
+  for off in [-.19,.19]:
+   tube([(side*.97+off,.1,-.29),(side*.97+off,1.52,-.29)],[.065,.065],7,14)
+ for k in range(4):
+  block(-.99,2.06+.13*k,0,.57-.1*k,.12,.63-.11*k)
+ save('abbey')
+ start()
+ for j in range(5):
+  for k in range(3 if j<2 else 2 if j<4 else 1):
+   block(.49*k-.51+.09*(j%2),.155+j*.295,0,.485,.29,.45,random.uniform(-.035,.035))
+ for k in range(2):
+  block(-.5,.26+k*.76,0,.57,.094,.66)
+ for k in range(34):
+  p=(random.uniform(-.88,.83),random.uniform(-.07,.04),random.uniform(-.56,.54))
+  oval(p,(random.uniform(.07,.34),random.uniform(.11,.24),random.uniform(.07,.22)),7,7,4)
+ save('buttress')

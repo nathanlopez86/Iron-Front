@@ -66,6 +66,12 @@ var bid=1
 var site_models=[]
 var allies=[]
 var hud=[]
+const Industry=preload("industry.gd")
+var build_buttons=[]
+var mine_tags=[]
+var production
+var refund
+var factory_info
 var field_marks=[]
 var readout
 var info
@@ -206,7 +212,7 @@ func forge(note=""):
 	clear(world)
 	selected.clear()
 	cam.size=7.32
-	cam.position=Vector3(0,4.9,8)
+	cam.position=Vector3(0,3.05 if rows[slot][0]>=5 else 4.9,8)
 	cam.look_at(Vector3.UP*0.64)
 	art.hangar(world)
 	var backdrop=MeshInstance3D.new()
@@ -297,7 +303,8 @@ func forge(note=""):
 	button(1232,593,160,"MARCHES  %02d"%(march.serial+1),march_page,true).tooltip_text="Conquer territories and unlock permanent tactics"
 	label_at(1072,651,"Win    Alloy +%d    Cores +%d    XP +30"%payout(),16,Art.GOLD)
 	button(1072,691,320,"DEPLOY WING    →" if total<=600 else "OVER BUDGET",prepare,true).disabled=total>600
-	button(1072,748,320,"RIFT    /    "+("Resume or extract" if rift.depth else "Three battles"),rift_page,rift.depth>0)
+	button(1072,748,152,"RIFT   Resume" if rift.depth else "RIFT",rift_page,rift.depth>0)
+	button(1232,748,160,"LONG WAR",long_war,true).tooltip_text="Harvest resources and build reinforcements. First to 300 sector points."
 
 func cycle(i,direction=1):
 	if i==0:
@@ -344,6 +351,18 @@ func load_army():
 func point(p):
 	return Vector3(p.x,0,p.y)
 
+func long_war():
+	if not F.valid(rows):
+		forge("Reduce wing cost to 600 first")
+		return
+	if mode!=4:
+		home_mode=[mission,mode,relay]
+	mission=-1
+	mode=4
+	relay=false
+	bid=1
+	prepare()
+
 func prepare():
 	deploy(true)
 
@@ -369,7 +388,7 @@ func deploy(planning=false):
 	site_models.clear()
 	allies.clear()
 	persist()
-	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode==3,court_enemy and mission<0,march.sites[march.active].foe if march.active>=0 else legacy.hunt,march.terrain() if march.active>=0 else null)
+	sim=A.new(rows,relay,wave,mode==0,ranks,mission,int(war.stage/6.0),mode in [3,4],court_enemy and mission<0,march.sites[march.active].foe if march.active>=0 else legacy.hunt,march.terrain() if march.active>=0 else null)
 	for i in rows.size():
 		war.apply_to(sim.troops[i],pilot(i))
 		legacy.outfit(sim.troops[i])
@@ -385,6 +404,12 @@ func deploy(planning=false):
 		legacy.prepare(sim)
 	if rift.active:
 		rift.outfit(sim)
+	if mode==4:
+		sim.industry=Industry.new(rows,ranks)
+		for u in sim.troops:
+			sim.industry.fortify(u)
+		sim.barrage_interval=18
+		build_sites()
 	for d in sim.deposits:
 		var node=Node3D.new()
 		world.add_child(node)
@@ -430,36 +455,7 @@ func deploy(planning=false):
 	if relay:
 		beacon=art.part(world,Vector3.UP*0.05,Vector3(3.5,1,3.5),Art.GOLD,3)
 	for u in sim.troops:
-		u.node=Node3D.new()
-		world.add_child(u.node)
-		u.node.position=point(u.pos)
-		art.contact(u.node,3.2*F.FRAMES[u.row[0]].scale)
-		u.body=art.model(u.node,u.row)
-		u.body.contact.connect(footfall)
-		insignia(u.body,u)
-		if u.get("warden",false):
-			u.body.scale*=1.38
-			if legacy.hunt>=0:
-				rival_armor(u.body)
-		if u.team and (u.relic==4 or u.get("warden",false)):
-			var tag=Label3D.new()
-			tag.text="WARDEN" if u.relic!=4 else "HEALER"
-			if legacy.hunt>=0:
-				tag.text=Legacy.BOSSES[legacy.hunt].to_upper()
-			tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-			tag.position.y=4.4 if legacy.hunt>=0 else 3.2
-			tag.pixel_size=0.018
-			u.node.add_child(tag)
-		u.body.rotation.y=PI/2 if u.team else -PI/2
-		u.ring=art.part(u.node,Vector3.UP*0.07,Vector3.ONE,Art.ICE,3)
-		u.aura=art.part(u.node,Vector3.UP*0.45,Vector3.ONE*1.18,Art.GOLD,3)
-		u.bar=art.part(u.node,Vector3.UP*2.5,Vector3(1.6,0.09,0.09),Art.FIRE if u.team else Art.ICE)
-		var effect_ring=art.part(u.node,Vector3.UP*0.32,Vector3.ONE*1.21,Art.GOLD,3)
-		effect_ring.visible=false
-		u.status_ring=effect_ring
-		if not u.team:
-			u.path_line=art.part(world,Vector3.ZERO,Vector3.ONE,Art.ICE)
-			u.path_line.visible=false
+		draw_unit(u)
 		if not u.team:
 			allies.append(u)
 	threat_ring=art.part(world,Vector3.ZERO,Vector3.ONE*1.4,Art.FIRE,3)
@@ -578,6 +574,11 @@ func order(p,enemy,append=false,engage=false):
 		return
 	for i in selected.size():
 		var u=selected[i]
+		if sim.industry:
+			if not append or enemy!=null:
+				u.haul=-1
+			if enemy==null and not append and sim.industry.assign(u,p):
+				continue
 		if enemy!=null:
 			u.focus=enemy
 			u.hold=false
@@ -634,8 +635,8 @@ func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode>=KEY_1 and e.keycode<=KEY_8:
 			var index=e.keycode-KEY_1
-			if index<rows.size() and sim.troops[index].hp>0:
-				selected=[sim.troops[index]]
+			if index<allies.size() and allies[index].hp>0:
+				selected=[allies[index]]
 		if e.keycode in [KEY_Z,KEY_C,KEY_V]:
 			if e.ctrl_pressed:
 				groups[e.keycode]=selected.duplicate()
@@ -669,6 +670,7 @@ func _unhandled_input(e):
 					u.waypoints.clear()
 					u.focus=null
 					u.hold=e.keycode==KEY_H
+					u.haul=-1
 		refresh()
 	if e is InputEventMouseMotion and anchor!=null:
 		select_box.position=anchor.min(e.position)
@@ -706,6 +708,10 @@ func _physics_process(dt):
 		return
 	dt*=pace
 	sim.tick(dt)
+	if sim.industry:
+		for fresh in sim.industry.arrivals:
+			deliver(fresh)
+		sim.industry.arrivals.clear()
 	if rift.active and sim.winner<0:
 		rift.phase(sim)
 	if legacy.hunt>=0 and sim.winner<0:
@@ -1033,7 +1039,7 @@ func mission_name():
 		return March.SITES[march.active]
 	if rift.active:
 		return Rift.TITLES[rift.depth]
-	return Career.MISSIONS[mission][0] if mission>=0 else ["Salvage","Relay","Elimination","Dominion"][mode]
+	return Career.MISSIONS[mission][0] if mission>=0 else ["Salvage","Relay","Elimination","Dominion","Long War"][mode]
 
 func payout():
 	if training:
@@ -1171,19 +1177,21 @@ func map_page():
 		button(1035,477+i*51,345,["Salvage","Relay","Elimination","Dominion   /   Three sectors"][i],free_battle.bind(i),mission<0 and mode==i)
 	button(1035,750,345,"Free battle foe    /    "+("Aurum Court" if court_enemy else "Standard"),toggle_enemy,court_enemy)
 	label_at(55,696,"Win the front mission to advance. Clear the Black Gate to start a harder campaign.",18)
-	label_at(55,736,"COMMAND MEDALS    %d / 39    •    Earn medals to unlock new starting orders."%war.honors(),16,Art.ICE)
+	label_at(55,736,"COMMAND MEDALS    %d / 41    •    Earn medals to unlock new starting orders."%war.honors(),16,Art.ICE)
 	button(1035,699,345,"Medals    /    "+Career.CHARTERS[war.charter][0],honors_page,true)
 
 func honors_page():
-	overlay("HONORS    /    %d OF 39"%war.honors(),"honors")
+	overlay("HONORS    /    %d OF 41"%war.honors(),"honors")
 	label_at(52,113,"Win with each objective for one medal. Repeat wins still pay the extra core.",18,Art.GOLD)
 	for j in 3:
 		label_at(329+151*j,173,Cmd.BIDS[j],15,Art.ICE)
-	for i in 13:
-		var title=Career.MISSIONS[i][0] if i<6 else (["Salvage","Relay","Elimination","Dominion"]+Rift.TITLES)[i-6]
-		var y=213+i*37
+	for i in 14:
+		var title=Career.MISSIONS[i][0] if i<6 else (["Salvage","Relay","Elimination","Dominion"]+Rift.TITLES+["Long War"])[i-6]
+		var y=213+i*34
 		label_at(52,y,title,18)
 		for j in 3:
+			if i==13 and j==2:
+				continue
 			var earned=war.medals.get(title,0)&(1<<j)
 			label_at(343+151*j,y,"WON" if earned else "—",16,Art.GOLD if earned else Art.STEEL)
 	label_at(814,173,"STARTING ORDERS    /    Choose one",19,Art.ICE)
@@ -1307,7 +1315,9 @@ func finish_sortie():
 		label_at(290,y,str(rec[3]),21)
 		label_at(509,y,"+%d XP"%rec[1],21)
 		label_at(755,y,"Lv. %d   %s"%[war.level(rec[0]),"  +1 SKILL POINT" if rec[2] else ""],19,Art.GOLD if rec[2] else Art.BONE)
-	if survival:
+	if sim.industry:
+		label_at(55,653,"Built %d reinforcements    /    Spent %d %s"%[sim.industry.built,sim.industry.spent,Industry.NAMES[sim.industry.house]],19,Art.GOLD)
+	elif survival:
 		label_at(55,653,"Waves cleared   %d    /    Faction best   %d    •    Wave bonuses included above"%[sim.cleared,legacy.waves[F.house(rows[0])]],19,Art.GOLD)
 	elif hunting:
 		label_at(55,653,"Blueprint unlocked. Visit the Fabricator to craft your prize." if win else "Your rival survived. Inspect their armor before the next hunt.",19,Art.GOLD)
@@ -1384,7 +1394,7 @@ func setup_planning():
 		support_button.tooltip_text=item[2]+"   •   Balance   %d"%march.seals
 		field_marks.append(support_button)
 	field_marks.append(button(1002,6,246,"START BATTLE    [Enter]",start_combat,true))
-	for j in 3:
+	for j in (2 if sim.industry else 3):
 		var challenge=button(25+j*247,718,235,Cmd.BIDS[j],choose_bid.bind(j),bid==j)
 		challenge.tooltip_text=Cmd.TERMS[j]
 		field_marks.append(challenge)
@@ -1471,8 +1481,10 @@ func start_combat():
 	refresh()
 
 func battle_controls():
+	if sim.industry:
+		factory_controls()
 	reserve_bar=label_at(589,16,"",16,Art.GOLD)
-	reinforce=button(617,7,172,"G   Reinforce",commit_reserve.bind(false),true)
+	reinforce=button(617,7,172,"G   Repair",commit_reserve.bind(false),true)
 	assault=button(797,7,171,"B   Assault",commit_reserve.bind(true),true)
 	reinforce.tooltip_text="All living allies restore 25% hull and gain a 3 second barrier."
 	assault.tooltip_text="Ready all signature abilities and surge the wing for 6 seconds."
@@ -1541,7 +1553,7 @@ func refresh_command():
 			u.path_line.rotation.y=atan2(destination.x-u.pos.x,destination.y-u.pos.y)
 			u.path_line.scale=Vector3(0.032,0.028,destination.distance_to(u.pos))
 			u.path_line.material_override=art.materials[Art.FIRE if u.focus!=null else Art.ICE]
-		card.text="%d    %s    %d%%\n%s"%[i+1,legacy.title(u.veteran),hp,Cmd.SKILLS[u.row[0]] if hp>0 else ("Return in %ds"%ceili(maxf(0,u.return_time)) if sim.conquest else "FALLEN")]
+		card.text="%d    %s    %d%%\n%s"%[i+1,unit_title(u),hp,Cmd.SKILLS[u.row[0]] if hp>0 else ("Return in %ds"%ceili(maxf(0,u.return_time)) if sim.conquest and not sim.industry else "FALLEN")]
 		card.modulate=Art.FIRE if hp<=30 else (Color.WHITE if u in selected else Color("9bafa8"))
 		card.get_theme_stylebox("normal").border_color=Art.ICE if u in selected else Art.STEEL
 	for u in sim.troops:
@@ -1575,6 +1587,9 @@ func refresh_command():
 			info.text="BONUS    +1 CORE AND +1 SEAL    /    "+Cmd.TERMS[bid]
 			reward.text+="   +%d seals"%march.prize(march.active)[2]
 			warning.text=March.CONDITIONS[march.sites[march.active].rule] if not sim.regicide else "Kill the Warden within 180s. Escort kills are optional."
+		if sim.industry:
+			warning.text=Industry.HELP[sim.industry.house]
+			info.text="LONG WAR    /    Hold sectors to 300. Queue units at right. No free allied respawns. Lose your last unit without a queue and you lose."
 		if sim.salvage:
 			warning.text="Hold flanks for 2s. Center opens at 18s. Interrupt enemy raids before 10s."
 		if c.ttl>0:
@@ -1591,13 +1606,15 @@ func refresh_command():
 		status.text="DOMINION   %d  vs  %d   •   First to 60"%sim.score
 		if warning.text.is_empty():
 			warning.text="Hold the circles. 1 pt per second each. Reinforcements after 9s."
+	if sim.industry:
+		refresh_factory()
 	if not sim.conquest:
 		status.text="%03ds     "%maxi(0,ceili(180-sim.elapsed))+("RELAY    %.1f  /  %.1f"%sim.score if relay else ("CACHES    %d vs %d   / 3"%[sim.collected,sim.stolen] if sim.salvage else ("REGICIDE" if sim.regicide else "ELIMINATION")))+"    •    %d selected"%selected.size()
 	if endless:
 		status.text="LAST WATCH    /    Wave %d    •    %d standing"%[sim.cleared+1,allies.filter(func(u):return u.hp>0).size()]
 	if paused:
 		status.text="PAUSED    "+status.text
-	reward.text="BONUS    "+[("Keep everyone alive" if allies.all(func(u):return u.hp>0 and u.losses==0) else "Casualty suffered"),"Combo hits   %d / 6"%c.combo_count(sim),"Blitz   %.1f s left"%maxf(0,35-sim.elapsed)][bid]
+	reward.text="BONUS    "+[("Keep everyone alive" if sim.troops.all(func(u):return u.team or (u.hp>0 and u.losses==0)) else "Casualty suffered"),"Combo hits   %d / 6"%c.combo_count(sim),"Blitz   %.1f s left"%maxf(0,35-sim.elapsed)][bid]
 	threat_ring.visible=c.threat_time>0 and c.target_index>=0 and sim.troops[c.target_index].hp>0
 	if threat_ring.visible:
 		threat_ring.position=point(sim.troops[c.target_index].pos)+Vector3.UP*0.15
@@ -1612,7 +1629,7 @@ func refresh_command():
 	if selected.size()==1:
 		var u=selected[0]
 		var kind=u.row[0]
-		skill_hint.text=legacy.title(u.veteran)+"   /   "+Cmd.HELP[kind]+"      •      T    Emergency repair below 45% hull"
+		skill_hint.text=unit_title(u)+"   /   "+Cmd.HELP[kind]+"      •      T    Emergency repair below 45% hull"
 		skill_button.disabled=u.stun>0 or u.reuse>0
 		skill_button.text="X    "+Cmd.SKILLS[kind]+("   %.1fs"%u.reuse if u.reuse>0 else "    READY")
 		range_ring.visible=true
@@ -2017,3 +2034,127 @@ func rival_armor(body):
 					art.part(parent,p,Vector3(.2,1.6-i*.16,.22),Art.GOLD,5).rotation.z=-side*(.68+i*.12)
 		for j in legacy.scars[legacy.hunt]:
 			art.part(parent,Vector3(side*.62,.16+j*.13,-.35),Vector3(.56,.1,.19),Art.FIRE,4)
+
+func draw_unit(u):
+	u.node=Node3D.new()
+	world.add_child(u.node)
+	u.node.position=point(u.pos)
+	art.contact(u.node,3.2*F.FRAMES[u.row[0]].scale)
+	u.body=art.model(u.node,u.row)
+	u.body.contact.connect(footfall)
+	insignia(u.body,u)
+	if u.get("warden",false):
+		u.body.scale*=1.38
+		if legacy.hunt>=0:
+			rival_armor(u.body)
+	if u.team and (u.relic==4 or u.get("warden",false)):
+		var tag=Label3D.new()
+		tag.text="WARDEN" if u.relic!=4 else "HEALER"
+		if legacy.hunt>=0:
+			tag.text=Legacy.BOSSES[legacy.hunt].to_upper()
+		tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		tag.position.y=4.4 if legacy.hunt>=0 else 3.2
+		tag.pixel_size=0.018
+		u.node.add_child(tag)
+	u.body.rotation.y=PI/2 if u.team else -PI/2
+	u.ring=art.part(u.node,Vector3.UP*0.07,Vector3.ONE,Art.ICE,3)
+	u.aura=art.part(u.node,Vector3.UP*0.45,Vector3.ONE*1.18,Art.GOLD,3)
+	u.bar=art.part(u.node,Vector3.UP*2.5,Vector3(1.6,0.09,0.09),Art.FIRE if u.team else Art.ICE)
+	var effect_ring=art.part(u.node,Vector3.UP*0.32,Vector3.ONE*1.21,Art.GOLD,3)
+	effect_ring.visible=false
+	u.status_ring=effect_ring
+	if not u.team:
+		u.path_line=art.part(world,Vector3.ZERO,Vector3.ONE,Art.ICE)
+		u.path_line.visible=false
+
+func unit_title(u):
+	return F.FRAMES[u.row[0]].name+" +" if u.get("recruit",false) else legacy.title(u.veteran)
+
+func build_sites():
+	mine_tags.clear()
+	var house=sim.industry.house
+	for pos in [Industry.HOME]+(Industry.SOURCES if house!=2 else []):
+		var root=Node3D.new()
+		world.add_child(root)
+		root.position=point(pos)
+		var base=pos==Industry.HOME
+		art.contact(root,3.7)
+		art.part(root,Vector3.UP*.08,Vector3.ONE*(1.42 if base else 1.95),Art.ICE if base else Art.GOLD,3)
+		for i in 6:
+			var angle=i*TAU/6
+			var height=.48+.19*(i%3)
+			var bit=art.part(root,Vector3(cos(angle),height*.42,sin(angle))*.87,Vector3(.46,height,.55),[Art.STEEL,Color("771c36"),Art.GOLD][house],5 if house==1 else 4)
+			bit.rotation=Vector3(.23,-angle,.21)
+		var tag=Label3D.new()
+		tag.position.y=2.1
+		tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		tag.font_size=32
+		tag.pixel_size=.018
+		tag.no_depth_test=true
+		tag.text=["FOUNDRY","NEST","GATE"][house] if base else ("ORE" if house==0 else "ROOT")
+		root.add_child(tag)
+		if not base:
+			mine_tags.append(tag)
+
+func factory_controls():
+	build_buttons.clear()
+	shade(1180,101,240,129+rows.size()*33)
+	production=label_at(1193,112,"",18,Art.GOLD)
+	factory_info=label_at(1193,140,"",15,Art.ICE)
+	for i in rows.size():
+		var row=rows[i]
+		var b=button(1190,172+33*i,220,"%s • %s   %d"%[F.FRAMES[row[0]].name,F.weapon(row).name.split(" ")[0],sim.industry.price(i)],buy_unit.bind(i))
+		b.add_theme_font_size_override("font_size",14)
+		b.size.y=30
+		b.tooltip_text="Copy design %d with chassis upgrades and equipment. Veteran talents and relics stay with the original."%(i+1)
+		build_buttons.append(b)
+	refund=button(1190,172+33*rows.size(),220,"Cancel last   /   Refund",cancel_unit)
+	refund.add_theme_font_size_override("font_size",14)
+
+func buy_unit(i):
+	if sim.industry.enqueue(sim,i):
+		cue(CACHE)
+	refresh()
+
+func cancel_unit():
+	sim.industry.cancel()
+	refresh()
+
+func refresh_factory():
+	var f=sim.industry
+	var count=f.living(sim)
+	production.text="%s  %d     •     %d/8"%[Industry.NAMES[f.house].to_upper(),floori(f.stock),count]
+	factory_info.text="Choose a design" if count<8 else "Field limit reached"
+	if f.jobs.size():
+		var job=f.jobs[0]
+		factory_info.text="%s   %ds     Queue %d/3"%[F.FRAMES[rows[job.index][0]].name,ceili(job.time),f.jobs.size()]
+	for i in rows.size():
+		build_buttons[i].disabled=f.stock<f.price(i) or count+f.jobs.size()>=8 or f.jobs.size()>=3
+	refund.disabled=f.jobs.is_empty()
+	if f.house==1:
+		for i in mine_tags.size():
+			mine_tags[i].text="+4 / s" if f.roots[i]>=3 else "ROOT  %ds"%ceili(3-f.roots[i])
+	for i in allies.size():
+		var u=allies[i]
+		if u.hp>0 and u.get("haul",-1)>=0:
+			hud[i].text=hud[i].text.split("\n")[0]+("\nReturning ore" if u.get("cargo",false) else "\nMining")
+	status.text="LONG WAR    %d vs %d   /   300     •    %ds"%[sim.score[0],sim.score[1],ceili(Industry.TIME-sim.elapsed)]
+	if not warning.text.begins_with("INCOMING") and not targeting and not save_error:
+		warning.text=Industry.HELP[f.house]+("   +%d/s"%f.rate if f.house else "")
+
+func deliver(u):
+	draw_unit(u)
+	var index=allies.find_custom(func(v):return v.hp<=0)
+	if index<0:
+		index=allies.size()
+		allies.append(u)
+		var card=button(25+index*174,663,166,"",select_card.bind(index))
+		card.add_theme_font_size_override("font_size",14)
+		hud.append(card)
+	else:
+		allies[index].path_line.hide()
+		selected.erase(allies[index])
+		allies[index]=u
+	hud[index].tooltip_text=Cmd.HELP[u.row[0]]
+	impact(u.node.position,Art.ICE,1.3)
+	cue(CACHE)

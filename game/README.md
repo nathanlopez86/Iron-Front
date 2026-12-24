@@ -1,4 +1,19 @@
-# Iron Front • Contested Ground
+# Iron Front • Long War
+
+Choose **Long War** at the bottom right of the Forge, set your deployment, then press **Enter**. Hold sectors A, B and C. Each controlled, uncontested sector pays one point per second. First to 300 wins. After seven minutes the higher score wins, with equal scores drawn. Losing all units without a queued replacement ends the battle immediately.
+
+### Building an army in the field
+
+Use the right-hand production panel to order a copy of any design you brought. The number beside each weapon is its cost in local resources, rounded up from 40% of its army points. Expensive designs take longer. Up to three orders can be queued, including the active build. Cancel last refunds its full cost. P pauses both combat and construction. Eight units can be fielded at once.
+
+* **Vesper Foundry** — Select a fast unit and right click an ore circle. It hauls 25 ore per round trip until redirected. A second hauler increases income but takes another fighter off the line.
+* **Thorn Communion** — Send a unit to a root pool. Keep it there for three uninterrupted seconds. Each occupied pool yields four biomass per second. Leaving or enemy intrusion breaks the roots.
+* **Aurum Court** — Seize a sector to earn four tribute per second. Two uncontested sectors earn ten and three earn sixteen. Pressure on your sectors cuts your income.
+
+Fresh troops wait at the blue home base. They inherit equipment and permanent chassis upgrades. Talents, relics, personal gear and service records stay with the original veterans. Recruits and unspent local resources expire after the battle. Victory pays campaign alloy, cores and veteran experience. The enemy uses timed 18-second replacements. Dominion retains its original free return rules.
+
+Long War doubles hull durability for both sides and spaces artillery strikes farther apart. The new models keep the existing animated rigs. Graphics performance on the target Windows laptop remains unmeasured.
+
 For the Windows build extract the entire archive and start IronFront.exe. Keep IronFront.pck next to it.
 
 For the source project, in Godot Project Manager choose Import, select game/project.godot and press F5 after import. The original web prototype remains at ../index.html.

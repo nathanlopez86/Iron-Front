@@ -5,6 +5,7 @@ const RAID_SECONDS=10.
 const Forge = preload("forge.gd")
 const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vector2i(0,7),Vector2i(0,-7)]
 var command=preload("command.gd").new()
+var industry=null
 var conquest=false
 var regicide=false
 var endless=false
@@ -270,6 +271,8 @@ func tick(dt):
 	if conquest or escort_return:
 		reinforce(dt)
 	command.update(self,dt)
+	if industry:
+		industry.update(self,dt)
 	tactics(dt)
 	if salvage:
 		raid_orders()
@@ -436,7 +439,7 @@ func tick(dt):
 	for i in 2:
 		if relay and inside[i]>0 and inside[1-i]==0:
 			score[i]+=dt
-		if (not conquest and alive[1-i]==0 and (i==1 or (not salvage and not relay))) or score[i]>=(60 if conquest else 30):
+		if (not conquest and alive[1-i]==0 and (i==1 or (not salvage and not relay))) or score[i]>=(industry.GOAL if industry else (60 if conquest else 30)):
 			winner=i
 	if salvage and alive[0]>0:
 		for d in deposits:
@@ -482,7 +485,9 @@ func tick(dt):
 		return
 	if not conquest and alive==[0,0]:
 		winner=2
-	if winner<0 and elapsed>=180:
+	if industry and alive[0]==0 and industry.jobs.is_empty():
+		winner=1
+	if winner<0 and elapsed>=(industry.TIME if industry else 180):
 		if salvage:
 			winner=1
 		elif score[0]==score[1]:
@@ -546,12 +551,14 @@ func holding_objective(u):
 
 func reinforce(dt):
 	for u in troops:
+		if industry and not u.team:
+			continue
 		if regicide and (not u.team or u.get("warden",false)):
 			continue
 		if u.hp>0:
 			continue
 		if u.return_time<0:
-			u.return_time=12.0 if regicide else 9.0
+			u.return_time=18.0 if industry else (12.0 if regicide else 9.0)
 			u.losses+=1
 			continue
 		u.return_time-=dt

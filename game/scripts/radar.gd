@@ -44,6 +44,11 @@ func _draw():
 	for d in a.deposits:
 		if not d.done:
 			draw_circle(project(d.pos),6,Art.FIRE if d.raid>0 else Art.GOLD,false,2)
+	if a.industry:
+		draw_rect(Rect2(project(a.industry.HOME)-Vector2.ONE*6,Vector2.ONE*12),Art.ICE,false,2)
+		if a.industry.house!=2:
+			for source in a.industry.SOURCES:
+				draw_circle(project(source),9,Art.GOLD,false,2)
 	for s in a.command.sites:
 		draw_circle(project(s.pos),13,[Art.GOLD,Art.ICE,Art.FIRE][s.owner+1],false,2)
 	if a.relay:

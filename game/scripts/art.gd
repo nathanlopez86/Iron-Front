@@ -8,6 +8,7 @@ const BONE = Color("bcb09a")
 const GOLD = Color("d9a454")
 var materials={}
 var meshes={}
+var finishes={}
 const KIT=[preload("../assets/plate.glb"),preload("../assets/fang.glb"),preload("../assets/metalStructure.glb"),preload("../assets/portal.glb"),preload("../assets/pipeStraightLiner.glb"),preload("../assets/rocksOre.glb")]
 const ROCK=preload("../assets/moon.gltf")
 const FLASH=preload("../assets/flare_01.png")
@@ -171,6 +172,24 @@ func model(parent,row):
 	var rig=preload("court.gd").new() if row[0]>=5 else preload("rig.gd").new()
 	parent.add_child(rig)
 	rig.assemble(self,row)
+	# Only imported surfaces use these materials. Dynamic parts have their own override.
+	for n in rig.find_children("*","MeshInstance3D",true,false):
+		if n.material_override or not n.mesh:
+			continue
+		for i in n.mesh.get_surface_count():
+			var source=n.mesh.surface_get_material(i)
+			if not source is StandardMaterial3D or source.emission_enabled:
+				continue
+			if not finishes.has(source):
+				var mat=ShaderMaterial.new()
+				mat.shader=preload("worked.gdshader")
+				mat.set_shader_parameter("tint",source.albedo_color)
+				mat.set_shader_parameter("metal",source.metallic)
+				mat.set_shader_parameter("rough",source.roughness)
+				mat.set_shader_parameter("grain",preload("../assets/metal_plateDiffuse.jpg"))
+				mat.set_shader_parameter("pores",preload("../assets/rocky_terrain_02Diffuse.jpg"))
+				finishes[source]=mat
+			n.set_surface_override_material(i,finishes[source])
 	return rig
 
 func hangar(parent):

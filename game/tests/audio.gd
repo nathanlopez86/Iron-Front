@@ -43,5 +43,6 @@ func run():
 	assert(mix.wind.playing)
 	g.forge()
 	assert(not mix.wind.playing)
+	await create_timer(.5).timeout
 	print("Audio routing, overlap, mute and persistence passed")
 	quit()

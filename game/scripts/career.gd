@@ -23,7 +23,7 @@ const MISSIONS=[
 	["Cinder Fall",0,"Extract under artillery fire every six seconds.",5,2],
 	["Hollow Crown",1,"Defend the relay against a fast hunting pack.",5,3],
 	["The Black Gate",2,"Destroy the Warden and its escort. Kill the healer first.",7,4]]
-const GOALS=["Capture 3 caches","Hold relay for 30s","Destroy all hostiles","Hold sectors to 60"]
+const GOALS=["Capture 3 caches","Hold relay for 30s","Destroy all hostiles","Hold sectors to 60","First to 300"]
 var medals={}
 var charter=0
 const CHARTERS=[
@@ -154,7 +154,7 @@ func resolve(army,victory,mission,caches):
 			result.alloy=2
 			result.cores=1
 	for u in army:
-		if u.team!=0:
+		if u.team!=0 or u.get("recruit",false):
 			continue
 		var id=u.veteran
 		var previous=level(id)

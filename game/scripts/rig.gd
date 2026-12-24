@@ -78,30 +78,11 @@ func assemble(factory,row):
 		hull.add_child(pivot)
 		pivot.position=Vector3(s*(width+0.18),-0.17,-0.37)
 		guns.append(pivot)
-		if frame in [2,3]:
-			for i in 3:
-				piece(Vector3(0,0,-0.15*i),Vector3(0.51-i*0.05,0.42,0.51-i*0.05),paint,5,Vector3(-1.57,0,0),pivot)
-			for i in [-1,1]:
-				var length=[1.17,1.96,1.72][weapon]
-				piece(Vector3(i*0.14,0,-length*0.46),Vector3(0.15,length,0.24),art.BONE,5,Vector3(-1.57-weapon*0.18,i*0.17,s*0.26),pivot)
-			if weapon!=2:
-				piece(Vector3(0,0,-0.57),Vector3(0.32,0.55,0.32),Color("82242a"),5,Vector3(-PI/2,0,0),pivot)
-		else:
-			piece(Vector3.ZERO,Vector3(0.42,0.42,0.64),paint,1,Vector3(PI/2,0,0),pivot)
-			match weapon:
-				0:
-					for j in [-1,1]:
-						piece(Vector3(0,j*0.11,-0.55),Vector3(0.17,0.87,0.17),art.STEEL,1,Vector3(PI/2,0,0),pivot)
-						piece(Vector3(0,j*0.11,-0.98),Vector3(0.13,0.08,0.13),glow,1,Vector3(PI/2,0,0),pivot)
-				1:
-					for j in [-1,1]:
-						piece(Vector3(j*0.105,0,-0.87),Vector3(0.11,0.21,1.72),art.STEEL,0,Vector3.ZERO,pivot)
-					piece(Vector3(0,0,-0.91),Vector3(0.07,0.13,1.53),glow,0,Vector3.ZERO,pivot)
-					for j in 4:
-						piece(Vector3(0,0,-0.39-j*0.19),Vector3(0.4,0.31,0.08),paint,0,Vector3.ZERO,pivot)
-				2:
-					piece(Vector3(s*0.21,0.26,-0.48),Vector3(0.46,1.44,0.53),paint,4,Vector3(-1.05,0,-s*0.41),pivot)
-					piece(Vector3(s*0.44,0.07,-1.18),Vector3(0.18,1.55,0.48),art.BONE,5,Vector3(-2.38,0,s*0.25),pivot)
+		var arsenal=[preload("../assets/volley.glb"),preload("../assets/driver.glb"),preload("../assets/pincer.glb"),
+			preload("../assets/spores.glb"),preload("../assets/cyst.glb"),preload("../assets/fangs.glb")]
+		var barrel=arsenal[weapon+(3 if frame in [2,3] else 0)].instantiate()
+		pivot.add_child(barrel)
+		barrel.rotation.z=.33*s if weapon==2 else 0.
 		var count=[1,2,3,0,0][frame]
 		for j in count:
 			var z=(j-(count-1)*0.5)*[0,1.48,0.73][frame]

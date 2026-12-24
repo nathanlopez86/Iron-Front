@@ -211,7 +211,7 @@ func earn(amount):
 		return
 	momentum=mini(100,momentum+amount)
 	if momentum==100:
-		announce("Reserves ready   /   G to reinforce or B to assault")
+		announce("Reserves ready   /   G to repair or B to assault")
 
 func commit(arena,offense):
 	if momentum<100 or not reserve.is_empty() or arena.winner>=0:

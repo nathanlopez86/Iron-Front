@@ -25,3 +25,7 @@ The Aurum Court humanoids, regalia, weapons and procedural gait are original geo
 - JC Sounds, [Fantasy SFX Pack Vol 1](https://opengameart.org/content/jc-sounds-fantasy-sfx-pack-vol-1), [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Heavy Sword Swing 02, Bow Arrow Shoot 02, Magic Shield Activation 02, Sword Hit Metal 03, Fireball Launch 02 and Electric Spell Hit 01.
 - Both sound libraries were edited for playback with trimming, filtering, fades, downmixing, Ogg Vorbis encoding and in-game layering and pitch changes. The older Kenney sounds are retained in the source archive only.
 - The causeway surface was generated with OpenAI image generation. Wind, armored steps, burst fire, cannon, blade and wreck effects were generated with OpenAI Sound and edited for this game.
+
+## Long War
+
+The Court's sallet, diadem, cuirass, damask cloak, aegis and all nine weapon meshes are original Blender geometry. Rebuild from the game directory with `blender -b -P ../tools/regalia.py`. Surface wear uses the Poly Haven textures credited above.
