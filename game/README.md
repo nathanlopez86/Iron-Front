@@ -1,6 +1,16 @@
 # Iron Front • Long War
 
-Choose **Long War** at the bottom right of the Forge, set your deployment, then press **Enter**. Hold sectors A, B and C. Each controlled, uncontested sector pays one point per second. First to 300 wins. After seven minutes the higher score wins, with equal scores drawn. Losing all units without a queued replacement ends the battle immediately.
+Choose **Battles → Long War**, set your deployment, then press **Enter**. Hold sectors A, B and C. Each controlled, uncontested sector pays one point per second. First to 300 wins. After seven minutes the higher score wins, with equal scores drawn. Losing all units without a queued replacement ends the battle immediately.
+
+### Raids and sector bonuses
+
+A gold star marks the bonus sector. Stand inside it with control and no enemy present when the 40-second countdown ends. You can bank the reward. Spend one bonus for a 20% wing repair and 60 local resources, or take 45 charge and upgrade your next two strikes to 65 damage. An enemy win pays them 50 supply. Contest the sector to deny both sides.
+
+Each red depot generates 1.65 supply per second. Stay inside for three uncontested seconds to take 35 local resources, drain up to 35 enemy supply and shut it down for 36 seconds. Expect defenders to return. Hit both depots to interrupt regular enemy income. They can still spend saved supply or win a sector bonus.
+
+### All battles
+
+Select a squad, point at open ground and press D to sprint for 1.6 seconds. Sprint has a shared 16-second cooldown. Use it from inside an incoming bombardment during its final 1.5 seconds and get a survivor clear to gain 15 charge and 15 reserve. Esc cancels targeting. During a live rewarded battle it asks before retreating. P pauses for orders.
 
 ### Building an army in the field
 
@@ -10,7 +20,7 @@ Use the right-hand production panel to order a copy of any design you brought. T
 * **Thorn Communion** — Send a unit to a root pool. Keep it there for three uninterrupted seconds. Each occupied pool yields four biomass per second. Leaving or enemy intrusion breaks the roots.
 * **Aurum Court** — Seize a sector to earn four tribute per second. Two uncontested sectors earn ten and three earn sixteen. Pressure on your sectors cuts your income.
 
-Fresh troops wait at the blue home base. They inherit equipment and permanent chassis upgrades. Talents, relics, personal gear and service records stay with the original veterans. Recruits and unspent local resources expire after the battle. Victory pays campaign alloy, cores and veteran experience. The enemy uses timed 18-second replacements. Dominion retains its original free return rules.
+Use Rally in the upper left to send new troops to a sector automatically, or keep them home. They inherit equipment and permanent chassis upgrades. Talents, relics, personal gear and service records stay with the original veterans. Recruits and unspent local resources expire after the battle. Victory pays campaign alloy, cores and veteran experience. After 12 seconds a fallen enemy can return only if its side can pay the unit price from supply. Dominion retains its original free return rules.
 
 Long War doubles hull durability for both sides and spaces artillery strikes farther apart. The new models keep the existing animated rigs. Graphics performance on the target Windows laptop remains unmeasured.
 
@@ -24,7 +34,7 @@ In Salvage, Relay and Dominion, squads start on hold after deployment unless ass
 
 ## Ashfall
 
-Choose **Stride** or **Fire** in the Forge to audition the selected loadout. Click **Full mix** beside Gore to cycle through Quiet (6 dB lower), Muted and Full mix. The setting is saved. Zoom with the wheel in a battle to inspect chipped masonry, metal wear and the wet causeway surface. Shadows can be switched off in the Forge.
+Choose **Stride** or **Fire** in the Forge to audition the selected loadout. Click **Full mix** in Settings to cycle through Quiet (6 dB lower), Muted and Full mix. The setting is saved. Zoom with the wheel in a battle to inspect chipped masonry, metal wear and the wet causeway surface. Shadows can be switched off in the Forge.
 
 The battlefield blends a fixed aerial image with normal detail and view-dependent highlights. Puddles and cracks are cosmetic. The destructible walls, units, salvage and combat effects are rendered live. The same underlying ground image appears across layouts. Character rigs remain stylized. Laptop GPU performance and Windows audio output need hardware testing.
 
@@ -32,7 +42,7 @@ To record an eight-second automated match excerpt from the game directory, run `
 
 ## Bloodlines & Relics
 
-Choose **Bloodlines** below the army save slots in the Forge. Your original XP, talents, relics, medals and campaign remain in wings.cfg. Detailed service records start with the first completed battle on this build. They cannot reconstruct previous kills. Names, colors, new gear and appointments belong to the veteran across all saved wings. Army files still store the chassis build and crew.
+Choose **Bloodlines** in the top bar. Your original XP, talents, relics, medals and campaign remain in wings.cfg. Detailed service records start with the first completed battle on this build. They cannot reconstruct previous kills. Names, colors, new gear and appointments belong to the veteran across all saved wings. Army files still store the chassis build and crew.
 
 ### Service records
 
@@ -64,7 +74,7 @@ This milestone uses the existing squad-scale battlefields and procedural base ri
 
 ## The Marches
 
-Select **Marches** beside War Map in the Forge. Each new region draws six combinations of mission, opponent and battlefield condition. Each of the three factions holds two sites. Cover layouts vary on the existing terrain. Your profile saves the region, conquests and unlocks between fights. Refit or change factions freely. The original campaign and Rift keep their own progress.
+Select **Battles → Marches**. Each new region draws six combinations of mission, opponent and battlefield condition. Each of the three factions holds two sites. Cover layouts vary on the existing terrain. Your profile saves the region, conquests and unlocks between fights. Refit or change factions freely. The original campaign and Rift keep their own progress.
 
 Choose one of three outposts. Select **Plan assault** and pick a bonus objective during deployment. Win an outpost to open its supply line. Take the second site on that route to disable one defense in the capital. A loss leaves conquered territory intact. There is no mid-battle save.
 
@@ -97,7 +107,7 @@ Click the faction name beneath Iron Front until Aurum Court appears. The four-pe
 
 ## The Rift
 
-Choose **Rift** at the bottom right of the Forge and plan your deployment. This optional expedition reuses three campaign battlefields. Campaign progress stays separate. Your regular XP, cache alloy, victory pay and medals carry back to the same career.
+Choose **Battles → Rift** and plan your deployment. This optional expedition reuses three campaign battlefields. Campaign progress stays separate. Your regular XP, cache alloy, victory pay and medals carry back to the same career.
 
 1. **Ash landing** — Secure three caches under artillery. Try sending one veteran to each nearby cache and the rest to the center. Keep moving when the red circles appear.
 2. **The crossing** — Hold the moving relay for 30 seconds. Press F to direct your selection to the current relay.
@@ -118,14 +128,14 @@ The checkpoint saves between battles. Return to the Forge, upgrade, play other m
 
 ## Destruction and graphic content
 
-Graphic fantasy violence is enabled by default. Use **Gore** in the lower left of the Forge to disable blood spray, pools, trails and biological dismemberment. Your preference is saved. Explosions and mechanical wreckage remain visible. Iron Front has no official age rating.
+Graphic fantasy violence is enabled by default. Use **Blood and gore** in Settings to disable blood spray, pools, trails and biological dismemberment. Your preference is saved. Explosions and mechanical wreckage remain visible. Iron Front has no official age rating.
 
 Watch for smoke from damaged machines and blood trails from moving creatures below 38% health. Aim **E / Strike** within 2.1 map units of a cover tower’s center to collapse it. Enemy barrages can do this too. Units recalculate paths through the breach and the rubble provides no cover. Towers return for the next battle. The oldest cosmetic marks and remains retire as the battlefield fills up.
 
 
 ## First battle in Dominion
 
-1. Open **War Map → Dominion** to try the new mode. Choose Deploy Wing. The battlefield opens with the clock stopped. Pick a bonus objective, choose Split flanks or select veterans and right click in the blue deployment zone. Press Enter to begin.
+1. Open **Battles → War Map → Dominion** to try the new mode. Choose Deploy Wing. The battlefield opens with the clock stopped. Pick a bonus objective, choose Split flanks or select veterans and right click in the blue deployment zone. Press Enter to begin.
 2. Press P to pause while issuing orders. Press Tab for half speed. Drag a selection box, use the numbered cards or press 1–8. Shift adds units. Ctrl + Z, C or V stores a selection. Press that letter alone to recall it.
 3. Send units to different circles. A friendly site earns one point per second until challenged. It stays yours if you leave. A lone veteran captures a neutral sector in 2.5 seconds and extra troops speed this up. Dead units return to their starting positions after about nine seconds. The first side to 60 wins. At 180 seconds the higher score wins.
 4. Select one veteran and press X inside its ability range. Send allies around opposite sides of the same foe. Direct hits from directions more than 84 degrees apart within 2.4 seconds earn 35% bonus damage. Exposure adds 45% and stacks with crossfire. A hit counts once toward the Break their line objective even if it triggers both bonuses.
@@ -149,7 +159,7 @@ Win while meeting your selected objective to collect an extra core and a medal. 
 
 1. New profiles start with two alloy. Click Hull below the model to reinforce every unit of its type, or save it for later. Your existing balance carries forward.
 2. Pick a fast Kestrel or Briar. Click Orders until it says Secure objectives. Put another ranged unit on Skirmish so it retreats between shots. Switch between individual units in battle using 1–8.
-3. Open War Map to inspect the six operations, rewards and wing doctrines. Select the front operation and deploy. A victory advances the campaign. Cleared missions can be replayed. After the Black Gate a tougher cycle starts, with enemy health increases capped at 70.
+3. Open Battles → War Map to inspect the six operations, rewards and wing doctrines. Select the front operation and deploy. A victory advances the campaign. Cleared missions can be replayed. After the Black Gate a tougher cycle starts, with enemy health increases capped at 70.
 4. Finish the sortie for the report. Defeats and draws grant 1 alloy and at least 15 XP per deployed veteran. Wins grant at least 30 XP and the listed payout. Survivors earn 5 extra XP. Damage and caches also earn XP. Leaving early via Esc keeps secured cache alloy but forfeits the report rewards.
 5. Click Veterans. The first victory reaches level 2. Spend one point per level on up to three different skills, two ranks each. Rank effects stack, with Last Stand applying its damage reduction multiplicatively. Reset training for free. Rotate reserve to bring in another veteran. Your 24 veterans keep their progress when changing equipment.
 6. Spend your first core on Furnace Heart for more damage at the cost of durability. Relics can move between veterans for free. Crafting permanently unlocks a single copy. Equip up to one per veteran. Each faction maintains its own veteran assignments.
@@ -158,7 +168,7 @@ The active valid roster saves on deployment, campaign or armory entry and upgrad
 
 ## Salvage
 
-Click the faction button below the title to switch armies. Each keeps its unsaved draft during the session. Hover equipment for stat comparisons. Left click advances and right click goes back. The seventh specialization in each faction heals one nearby wounded ally. Every nonstandard specialization costs 12 points. Stat previews show direct base damage before armor, poison, splash or conditional bonuses.
+Click the faction button below the title to switch armies. Each keeps its unsaved draft during the session. Click equipment to compare options and select any row to equip it. Right click to cycle back. The seventh specialization in each faction heals one nearby wounded ally. Every nonstandard specialization costs 12 points. Stat previews show direct base damage before armor, poison, splash or conditional bonuses.
 
 Salvage opens the campaign. Pause with P, select one fast unit and right click the upper left gold circle. Send a second unit to the lower left and your remaining forces to the center. Unpause. Hold each cache for two cumulative seconds with no enemy inside. Each pays one alloy immediately, even if you later lose or retreat. First to three wins. The center unlocks after 18 seconds. Red rings mark hostile raids. Enter the ring to freeze their 10-second countdown. Clear enemies to drain their progress. If time expires before you extract three, you lose.
 
@@ -167,11 +177,11 @@ In the forge, select a chassis and spend 2, 3 or 4 alloy per rank below its prev
 The Thorn Communion trades direct fire for poison, acid splash and life drain. Its Siphon specialization recovers additional health. The Foundry Capacitor converts direct hits into command charge. The command abilities below are shared across factions.
 
 ## First sortie
-Choose a wing member on the left and click a part on the right to cycle options. Drag the preview to turn it and scroll to zoom. Spend up to 600 points on one to eight units. Save explicitly in one of three local files. Use War Map to launch free battles.
+Choose a wing member on the left and click a part on the right to compare options. Drag the preview to turn it and scroll to zoom. Spend up to 600 points on one to eight units. Save explicitly in one of three local files. Use War Map to launch free battles.
 
 Try ceramic Bastions up front to absorb repeater volleys. Sun lances bypass ceramic plating. Talons bypass some armor and ignore cover at melee range. Thorn Communion melee units recover 12% of damage dealt. Overdrive reduces weapon cooldown by 26%.
 
-Units advance automatically. Pause with P and issue orders while paused. Left click selects, Shift adds and A selects all. Right click terrain to move and hold or an enemy to focus fire. Formation toggles spacing for future moves. H holds position and Space resumes autonomous combat. Esc abandons the sortie.
+Units in objective modes hold on deployment unless given objective orders. Pause with P and issue orders while paused. Left click selects, Shift adds and A selects all. Right click terrain to move and hold or an enemy to focus fire. Formation toggles spacing for future moves. H holds position and Space resumes autonomous combat. Esc abandons the sortie.
 
 Amber health bars indicate cover near ruins. Incoming hits beyond three units deal 35% less damage there. In Relay, occupy the gold circle uncontested for 30 cumulative seconds. Arena requires elimination. At 180 seconds the higher relay time wins and ties draw. Wins persist locally and change the final enemy’s weapon and add plating after the first win.
 

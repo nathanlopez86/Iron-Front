@@ -30,6 +30,7 @@ func run():
 	root.add_child(g)
 	g.set_physics_process(false)
 	await process_frame
+	assert(press("BATTLES"))
 	assert(press("RIFT"))
 	await capture("brief")
 	assert(press("Plan deployment"))
@@ -72,6 +73,7 @@ func run():
 	assert(is_equal_approx(u.hp/u.max_hp,0.75))
 	key(KEY_ESCAPE)
 	assert(g.rift.depth==1 and not g.rift.active)
+	assert(press("BATTLES"))
 	assert(press("RIFT"))
 	assert(press("Phase drive"))
 	assert(press("Plan deployment"))

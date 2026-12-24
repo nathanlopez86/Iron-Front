@@ -1,4 +1,5 @@
 extends Node3D
+const Menus=preload("menus.gd")
 const Career=preload("career.gd")
 const Rift=preload("expedition.gd")
 var rift=Rift.new()
@@ -71,6 +72,13 @@ var build_buttons=[]
 var mine_tags=[]
 var production
 var refund
+var depot_tags=[]
+var front_info
+var supply_info
+var field_rewards=[]
+var rally_button
+var dash_ready=0.
+var dash_button
 var factory_info
 var field_marks=[]
 var readout
@@ -140,6 +148,7 @@ func _ready():
 	get_viewport().msaa_3d=Viewport.MSAA_2X
 	cam.environment=env
 	config.load(SAVE)
+	light.shadow_enabled=config.get_value("visuals","shadows",true)
 	mix.level=clampi(config.get_value("settings","sound",0),0,2)
 	gore=config.get_value("visuals","gore",true)
 	war.read_data(config)
@@ -164,6 +173,7 @@ func clear(node):
 
 func label_at(x,y,content,size=18,color=Art.BONE):
 	var l=Label.new()
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	l.position=Vector2(x,y)
 	l.text=content
 	l.add_theme_font_size_override("font_size",size)
@@ -179,12 +189,17 @@ func button(x,y,w,title,action,active=false):
 	b.focus_mode=Control.FOCUS_NONE
 	for state in ["normal","hover","pressed","disabled"]:
 		var style=StyleBoxFlat.new()
-		style.bg_color=Color("51402d") if active else Color("1c2024")
-		if state in ["hover","pressed"]:
-			style.bg_color=Color("4f514a")
-		style.border_width_left=3
-		style.border_color=Art.GOLD if active else Art.STEEL
+		style.bg_color=Color("443522") if active else Color("1c2934")
+		if state=="hover":
+			style.bg_color=Color("35505b")
+		elif state=="pressed":
+			style.bg_color=Color("614a2b")
+		style.set_corner_radius_all(5)
+		style.border_width_left=3 if active else 0
+		style.border_color=Menus.HONEY if active else Art.STEEL
 		b.add_theme_stylebox_override(state,style)
+	b.add_theme_color_override("font_color",Menus.HONEY if active else Color("dde7ec"))
+	b.add_theme_color_override("font_disabled_color",Color("8496a2"))
 	b.pressed.connect(action)
 	ui.add_child(b)
 	return b
@@ -238,27 +253,31 @@ func forge(note=""):
 	preview=art.model(world,row)
 	preview.contact.connect(footfall)
 	preview.rotation.y=angle+PI
-	label_at(45,20,"IRON FRONT",36)
+	Menus.bar(self,0)
 	var bio=F.organic(row)
-	button(46,82,320,F.HOUSES[F.house(row)].to_upper()+"    ⇄",switch_house,true).tooltip_text="Cycle faction    /    Vesper Foundry, Thorn Communion, Aurum Court"
 	var total=F.total(rows)
-	label_at(46,135,"WING     %d / 600 PT"%total,24,Art.FIRE if total>600 else Art.BONE)
+	label_at(34,102,"Your wing",25)
+	label_at(231,109,"%d / 600 PT"%total,17,Art.FIRE if total>600 else Menus.AQUA)
+	Menus.line(self,34,149,327,Menus.PANEL)
+	Menus.line(self,34,149,roundi(327*minf(1.,total/600.)),Art.FIRE if total>600 else Menus.AQUA)
+	button(34,171,327,F.HOUSES[F.house(row)]+"     ⇄",switch_house).tooltip_text="Switch faction. Current designs are kept during this session."
 	for i in rows.size():
 		var unit=rows[i]
 		var id=pilot(i)
-		button(46,184+49*i,320,"%s  %d   /   %s • %s  %d"%[legacy.title(id),war.level(id),F.FRAMES[unit[0]].name,F.weapon(unit).name.split(" ")[0],F.cost(unit)],func(): slot=i; forge(),i==slot)
-	button(46,582,155,"+  Recruit",recruit).disabled=rows.size()>=8
-	button(211,582,155,"Remove",remove_unit).disabled=rows.size()==1
-	button(46,632,98,"File  %d"%bank,func(): bank=bank%3+1; forge())
-	button(154,632,100,"Save",save_army).disabled=total>600
-	button(264,632,102,"Load",load_army)
-	button(46,687,320,"BLOODLINES    /    Relics & Hunts",hall,true)
+		var y=233+i*51
+		var card=button(34,y,327,"",func(): slot=i; forge(),i==slot)
+		card.tooltip_text="%s   •   Level %d   •   %s"%[legacy.title(id),war.level(id),F.weapon(unit).name]
+		var title=label_at(48,y+10,legacy.title(id),17,Menus.HONEY if i==slot else Art.BONE)
+		title.clip_text=true
+		title.size=Vector2(117,26)
+		label_at(170,y+11,F.FRAMES[unit[0]].name,16,Menus.MUTED)
+		label_at(306,y+11,"%3d"%F.cost(unit),16,Menus.AQUA)
+	button(34,655,159,"+ Recruit",recruit).disabled=rows.size()>=8
+	button(202,655,159,"Remove",remove_unit).disabled=rows.size()==1
+	button(34,717,327,"Save or load wing",wing_files)
 	if note!="" or save_error:
-		label_at(435,779,"SAVE FAILED" if save_error else note,15,Art.GOLD)
-	button(46,747,116,"Shadows "+("ON" if light.shadow_enabled else "OFF"),toggle_light)
-	button(169,747,91,"Gore "+("ON" if gore else "OFF"),toggle_gore,gore)
-	button(267,747,99,["Full mix","Quiet","Muted"][mix.level],cycle_sound)
-	label_at(1072,34,("BLOODLINE" if row[0]>=5 else ("GENOME" if bio else "ASSEMBLY"))+"    /    %02d"%(slot+1),23)
+		label_at(435,777,"SAVE FAILED" if save_error else note,15,Art.GOLD)
+	label_at(1072,103,"Equipment",25)
 	var module=row[4] if row.size()>4 else 0
 	var labels=["STRAIN","ORGAN","CARAPACE","METABOLISM","MUTATION"] if bio else ["CHASSIS","WEAPON","PLATING","REACTOR","SPECIALIZATION"]
 	var items=[F.FRAMES[row[0]].name,F.weapon(row).name,["Hide","Osteoderm"][row[2]] if bio else F.SHELLS[row[2]].name,["Dormant","Frenzy"][row[3]] if bio else F.CORES[row[3]].name,(F.MUTATIONS if bio else F.MODULES)[module]]
@@ -266,19 +285,19 @@ func forge(note=""):
 		labels=["CASTE","ARMAMENT","REGALIA","ENDOCRINE","GENE SPLICE"]
 		items=F.regalia(row)
 	for i in 5:
-		label_at(1072,83+i*70,labels[i],13,Art.GOLD)
+		label_at(1072,156+i*66,labels[i],13,Art.GOLD)
 		var cost=F.SLOTS[i][row[i]].cost if i<4 else (12 if module else 0)
-		var part_button=button(1072,103+i*70,320,"%s     ·     %d PT      ›"%[items[i],cost],func(): cycle(i))
-		part_button.tooltip_text=comparison(row,i)
+		var part_button=button(1072,175+i*66,320,"%s     ·     %d PT      ›"%[items[i],cost],open_parts.bind(i,labels[i]))
+		part_button.tooltip_text="Compare options   •   Right click to cycle back"
 		part_button.gui_input.connect(reverse_cycle.bind(i))
-	label_at(1072,437,["No specialization","+25% movement speed","+25 hull   /   −12% speed","+45% damage below 45% enemy hull","Heal 18% of hit damage" if bio else "Hit damage recharges command","−18% speed   /   +1.4 reach" if bio else "−18% speed   /   +2 reach","Heal one nearby ally   /   2.1 per s" if bio else "Repair one nearby ally   /   1.6 per s"][module],15,Art.ICE)
+	label_at(1072,494,["No specialization","+25% movement speed","+25 hull   /   −12% speed","+45% damage below 45% enemy hull","Heal 18% of hit damage" if bio else "Hit damage recharges command","−18% speed   /   +1.4 reach" if bio else "−18% speed   /   +2 reach","Heal one nearby ally   /   2.1 per s" if bio else "Repair one nearby ally   /   1.6 per s"][module],15,Art.ICE)
 	var rank=ranks.get(row[0],[0,0,0])
 	var u=F.build(row,0,Vector2.ZERO,rank)
 	war.apply_to(u,pilot(slot))
 	legacy.outfit(u)
 	march.adjust(u,F.house(row))
 	insignia(preview,u)
-	label_at(1072,469,"Hull   %d       Block   %d       Speed   %.1f\nRange   %.1f     Pierce   %d    DPS   %.1f"%[u.hp,u.block,u.speed,u.arm.reach,u.arm.pierce,0.25*u.arm.hit/u.delay],17)
+	label_at(1072,529,"Hull   %d       Block   %d       Speed   %.1f\nRange   %.1f     Pierce   %d    DPS   %.1f"%[u.hp,u.block,u.speed,u.arm.reach,u.arm.pierce,0.25*u.arm.hit/u.delay],17)
 	label_at(438,574,"PERMANENT    /    %s      •      %d ALLOY"%[F.FRAMES[row[0]].name.to_upper(),ore],16,Art.GOLD)
 	for j in 3:
 		var level=rank[j]
@@ -286,8 +305,8 @@ func forge(note=""):
 		var buy=button(438+189*j,601,182,"%s %d   /   %s"%[["Hull","Power","Speed"][j],level,price],func(): upgrade(j))
 		buy.tooltip_text=["All of this chassis gain 10 hull","All of this chassis gain 5% base damage","All of this chassis gain 6% speed"][j]
 		buy.disabled=level>=3 or ore<level+2
-	label_at(433,16,"ALLOY    %02d       /       CORES    %02d       /       OPERATION    %02d"%[ore,war.shards,war.stage+1],20,Art.GOLD)
-	label_at(433,50,"%s    •    %s"%[mission_name(),Career.GOALS[mode]]+("   /   vs Court" if court_enemy and mission<0 else ""),17,Art.ICE)
+	label_at(425,103,legacy.title(pilot(slot))+"    /    "+F.FRAMES[row[0]].name,21,Menus.HONEY)
+	label_at(425,135,"Drag to rotate   •   Scroll to zoom",14,Menus.MUTED)
 	button(432,654,99,"Idle",func(): demo=0; forge(),demo==0)
 	button(539,654,99,"Stride",func(): demo=1; forge(),demo==1)
 	button(646,654,99,"Fire",func(): demo=2; forge(),demo==2)
@@ -298,13 +317,42 @@ func forge(note=""):
 	label_at(441,712,traits[row[1]],16,Art.ICE)
 	label_at(441,743,ROLES[row[0]],16,Art.BONE)
 	var pending=war.points(pilot(slot))
-	button(1072,538,320,"VETERANS    /    Points   %d"%pending,workshop,true)
-	button(1072,593,152,"WAR MAP",map_page,true)
-	button(1232,593,160,"MARCHES  %02d"%(march.serial+1),march_page,true).tooltip_text="Conquer territories and unlock permanent tactics"
-	label_at(1072,651,"Win    Alloy +%d    Cores +%d    XP +30"%payout(),16,Art.GOLD)
-	button(1072,691,320,"DEPLOY WING    →" if total<=600 else "OVER BUDGET",prepare,true).disabled=total>600
-	button(1072,748,152,"RIFT   Resume" if rift.depth else "RIFT",rift_page,rift.depth>0)
-	button(1232,748,160,"LONG WAR",long_war,true).tooltip_text="Harvest resources and build reinforcements. First to 300 sector points."
+	button(1072,606,330,"Veteran training    •    %d points"%pending,workshop)
+	Menus.line(self,1072,675,330,Menus.PANEL)
+	label_at(1072,689,mission_name()+"    /    "+Career.GOALS[mode],15,Menus.AQUA)
+	button(1072,721,330,"DEPLOY WING    →" if total<=600 else "Over budget by %d points"%(total-600),prepare,true).disabled=total>600
+
+func battles():
+	Menus.battles(self)
+
+func settings():
+	Menus.settings(self)
+
+func wing_files():
+	Menus.files(self)
+
+func file_action(number,save):
+	bank=number
+	if save and F.valid(config.get_value("files",str(bank),[])):
+		var dialog=ConfirmationDialog.new()
+		dialog.title="Replace saved wing?"
+		dialog.dialog_text="Your current roster will replace the designs in slot %d."%bank
+		dialog.ok_button_text="Replace"
+		dialog.confirmed.connect(save_army)
+		dialog.canceled.connect(dialog.queue_free)
+		ui.add_child(dialog)
+		dialog.popup_centered()
+	elif save:
+		save_army()
+	else:
+		load_army()
+
+func open_parts(index,title):
+	Menus.parts(self,index,title)
+
+func equip(candidate):
+	rows[slot]=candidate
+	forge("Equipped   •   %d points remaining"%(600-F.total(rows)))
 
 func cycle(i,direction=1):
 	if i==0:
@@ -375,6 +423,7 @@ func deploy(planning=false):
 	preview=null
 	paused=false
 	targeting=false
+	picking_dash=false
 	paid=0
 	veins.clear()
 	page="battle"
@@ -561,7 +610,11 @@ func refresh():
 	for h in sim.hazards:
 		if h.team:
 			warning.text="INCOMING    /    LEAVE THE RED ZONE    %.1f"%h.time
-	if targeting:
+			if h.time<=1.5 and sim.elapsed>=dash_ready:
+				warning.text+="    •    D to sprint for +15 charge"
+	if picking_dash:
+		warning.text="SPRINT   /   Click destination or right click to cancel"
+	elif targeting:
 		warning.text="STRIKE    /    CLICK TARGET OR TOWER    •    RMB CANCEL"
 	if save_error:
 		warning.text="SAVE FAILED    /    CHECK DISK ACCESS"
@@ -653,6 +706,11 @@ func _unhandled_input(e):
 			KEY_B: commit_reserve(true)
 			KEY_M: radar.visible=not radar.visible
 			KEY_ESCAPE:
+				if picking_dash or targeting:
+					picking_dash=false
+					targeting=false
+					refresh()
+					return
 				leave_field()
 				return
 			KEY_P: pause()
@@ -660,6 +718,7 @@ func _unhandled_input(e):
 			KEY_F:
 				if relay:
 					order(sim.center,null)
+			KEY_D: sprint()
 			KEY_Q: ability(0)
 			KEY_E: ability(1)
 			KEY_R: ability(2)
@@ -677,6 +736,12 @@ func _unhandled_input(e):
 		select_box.size=(anchor-e.position).abs()
 		select_box.visible=anchor.distance_to(e.position)>9
 	if e is InputEventMouseButton and e.pressed:
+		if picking_dash:
+			picking_dash=false
+			if e.button_index==1:
+				sprint()
+			refresh()
+			return
 		if targeting:
 			if e.button_index==1:
 				ability(1)
@@ -707,7 +772,10 @@ func _physics_process(dt):
 	if sim==null or staging or paused or sim.winner>=0 or sim.intermission:
 		return
 	dt*=pace
+	var previous_raids=sim.industry.raids if sim.industry else 0
 	sim.tick(dt)
+	if sim.industry and sim.industry.raids>previous_raids:
+		cue(CACHE)
 	if sim.industry:
 		for fresh in sim.industry.arrivals:
 			deliver(fresh)
@@ -821,6 +889,7 @@ func _physics_process(dt):
 		finish_sortie()
 
 var targeting=false
+var picking_dash=false
 
 func pan(delta):
 	var limit=27-cam.size
@@ -993,7 +1062,10 @@ func cycle_sound():
 	mix.level=(mix.level+1)%3
 	config.set_value("settings","sound",mix.level)
 	persist()
-	forge()
+	if page=="settings":
+		settings()
+	else:
+		forge()
 	cue(CACHE)
 
 func reverse_cycle(event,index):
@@ -1001,32 +1073,14 @@ func reverse_cycle(event,index):
 		get_viewport().set_input_as_handled()
 		cycle(index,-1)
 
-func comparison(row,index):
-	var bio=F.organic(row)
-	var options=[CHASSIS,[2,3],[5,6]][F.house(row)]
-	var count=options.size() if index==0 else (F.MODULES.size() if index==4 else F.SLOTS[index].size())
-	var lines=["Left click next    /    Right click previous"]
-	for i in count:
-		var candidate=row.duplicate()
-		if candidate.size()==4:
-			candidate.append(0)
-		candidate[index]=options[i] if index==0 else i
-		var u=F.build(candidate,0,Vector2.ZERO,ranks.get(candidate[0],[0,0,0]))
-		war.apply_to(u,pilot(slot))
-		legacy.outfit(u)
-		march.adjust(u,F.house(row))
-		var names=[F.FRAMES[candidate[0]].name,u.arm.name,["Hide","Osteoderm"][candidate[2]] if bio else F.SHELLS[candidate[2]].name,["Dormant","Frenzy"][candidate[3]] if bio else F.CORES[candidate[3]].name,(F.MUTATIONS if bio else F.MODULES)[candidate[4]]]
-		if candidate[0]>=5:
-			names=F.regalia(candidate)
-		lines.append("%s   ·   %d pt   /   %d HP   /   %.1f speed   /   %.1f range   /   %.1f DPS"%[names[index],F.cost(candidate),u.max_hp,u.speed,u.arm.reach,0.25*u.arm.hit/u.delay])
-	return "\n".join(lines)
-
 func pilot(i):
 	return war.assignments[F.house(rows[0])][i]
 
 func toggle_light():
 	light.shadow_enabled=not light.shadow_enabled
-	forge()
+	config.set_value("visuals","shadows",light.shadow_enabled)
+	persist()
+	settings()
 
 func mission_name():
 	if endless:
@@ -1302,7 +1356,7 @@ func finish_sortie():
 		"Strike damage    %d"%recap.strike_damage,
 		"Damage blocked    %d"%recap.blocked,
 		"Hull restored    %d"%(recap.healing+recap.damage_denied),
-		"Reserve    "+(recap.reserve if recap.reserve else "Unused"),
+		"Clean escapes    %d"%sim.evasions if sim.evasions else "Reserve    "+(recap.reserve if recap.reserve else "Unused"),
 		"Sectors   %d   /   Score   %d – %d"%[recap.captures,sim.score[0],sim.score[1]] if sim.conquest else "Rescues    %d"%recap.rallies,
 		"Personal best    %.1f s"%war.records[key] if war.records.has(key) else "No victory yet"]
 	for j in lines.size():
@@ -1316,7 +1370,7 @@ func finish_sortie():
 		label_at(509,y,"+%d XP"%rec[1],21)
 		label_at(755,y,"Lv. %d   %s"%[war.level(rec[0]),"  +1 SKILL POINT" if rec[2] else ""],19,Art.GOLD if rec[2] else Art.BONE)
 	if sim.industry:
-		label_at(55,653,"Built %d reinforcements    /    Spent %d %s"%[sim.industry.built,sim.industry.spent,Industry.NAMES[sim.industry.house]],19,Art.GOLD)
+		label_at(55,653,"Built %d units    •    Raids %d    •    Bonuses %d    •    Enemy rebuilds %d"%[sim.industry.built,sim.industry.raids,sim.industry.claimed,sim.industry.replacements],19,Art.GOLD)
 	elif survival:
 		label_at(55,653,"Waves cleared   %d    /    Faction best   %d    •    Wave bonuses included above"%[sim.cleared,legacy.waves[F.house(rows[0])]],19,Art.GOLD)
 	elif hunting:
@@ -1359,7 +1413,7 @@ func toggle_gore():
 	gore=not gore
 	config.set_value("visuals","gore",gore)
 	persist()
-	forge("Blood and gore enabled" if gore else "Blood and gore disabled")
+	settings() if page=="settings" else forge()
 
 func change_stance():
 	var id=pilot(slot)
@@ -1481,6 +1535,10 @@ func start_combat():
 	refresh()
 
 func battle_controls():
+	dash_ready=0.
+	dash_button=button(26,600,179,"D   Sprint",arm_dash)
+	dash_button.tooltip_text="Click, then pick a destination. Or press D to sprint to the cursor. Recover for 16 seconds."
+
 	if sim.industry:
 		factory_controls()
 	reserve_bar=label_at(589,16,"",16,Art.GOLD)
@@ -1497,7 +1555,7 @@ func battle_controls():
 	button(1149,6,103,"Pause P",pause)
 	command=label_at(25,728,"",17,Art.ICE)
 	button(196,718,158,"Q    Barrier  35",func(): ability(0))
-	button(365,718,158,"E    Strike  45",func(): targeting=true; refresh())
+	button(365,718,158,"E    Strike  45",func(): picking_dash=false; targeting=true; refresh())
 	button(534,718,158,"R    Surge  30",func(): ability(2))
 	skill_button=button(706,718,317,"X    Signature",use_skill,true)
 	recovery_button=button(1034,718,213,"T    Last stand",rescue)
@@ -1564,6 +1622,9 @@ func refresh_command():
 		site_models[j][0].material_override=art.materials[color]
 		site_models[j][1].modulate=color
 		site_models[j][1].text=Cmd.TITLES[j]+"   "+("CONTESTED" if site.pressure==2 else "%d%%"%roundi(absf(site.control)*100))
+	if sim.industry and staging:
+		for pair in depot_tags:
+			pair[0].text="RAID   3s"
 	range_ring.visible=false
 	if staging:
 		status.text="DEPLOYMENT    /    "+mission_name().to_upper()+"    /    "+("Kill the Warden" if sim.regicide else Career.GOALS[mode])
@@ -1589,14 +1650,16 @@ func refresh_command():
 			warning.text=March.CONDITIONS[march.sites[march.active].rule] if not sim.regicide else "Kill the Warden within 180s. Escort kills are optional."
 		if sim.industry:
 			warning.text=Industry.HELP[sim.industry.house]
-			info.text="LONG WAR    /    Hold sectors to 300. Queue units at right. No free allied respawns. Lose your last unit without a queue and you lose."
+			info.text="Hold the starred sector at zero for a bonus. Raid a red depot for 3s to cut enemy supply."
 		if sim.salvage:
 			warning.text="Hold flanks for 2s. Center opens at 18s. Interrupt enemy raids before 10s."
 		if c.ttl>0:
 			warning.text=c.message
-		if bid==1 and not training and legacy.hunt<0 and not endless:
+		if bid==1 and not sim.industry and not training and legacy.hunt<0 and not endless:
 			info.text+="    •    Hit from two sides or expose a target with X."
 		return
+	dash_button.disabled=sim.elapsed<dash_ready or selected.is_empty()
+	dash_button.text="Sprint   %ds"%ceili(dash_ready-sim.elapsed) if sim.elapsed<dash_ready else "D   Sprint"
 	var ready=c.momentum>=100 and c.reserve.is_empty()
 	reinforce.visible=ready
 	assault.visible=ready
@@ -1619,7 +1682,7 @@ func refresh_command():
 	if threat_ring.visible:
 		threat_ring.position=point(sim.troops[c.target_index].pos)+Vector3.UP*0.15
 		reward.text=c.focus_warning+"   %.1fs"%c.threat_time
-	if c.ttl>0 and not targeting and not save_error and not warning.text.begins_with("INCOMING"):
+	if c.ttl>0 and not picking_dash and not targeting and not save_error and not warning.text.begins_with("INCOMING"):
 		warning.text=c.message
 	skill_hint.text="1–8   Select     •     RMB   Move / focus    •    Ctrl + RMB   Attack move    •    Shift + RMB   Queue    •    M   Map    •    H   Hold    •    Space   Advance    •    Ctrl + Z/C/V   Group"
 	skill_button.disabled=selected.size()!=1
@@ -1666,16 +1729,18 @@ func restore_mode():
 func leave_field():
 	if page=="withdraw":
 		return
-	if not rift.active or staging:
+	if staging or training:
 		forge()
 		return
 	var previous=paused
 	paused=true
 	page="withdraw"
 	var dialog=ConfirmationDialog.new()
-	dialog.title="Abandon the Rift?"
+	dialog.title="Abandon the Rift?" if rift.active else "Leave the battle?"
 	dialog.dialog_text="Retreat ends this run and forfeits the bonus haul.\nPreviously banked resources and XP stay safe."
-	dialog.ok_button_text="Abandon run"
+	if not rift.active:
+		dialog.dialog_text="Return to the Forge without finishing this battle? Banked resources stay safe."
+	dialog.ok_button_text="Abandon run" if rift.active else "Return to Forge"
 	dialog.cancel_button_text="Keep fighting"
 	ui.add_child(dialog)
 	dialog.confirmed.connect(forge)
@@ -1968,7 +2033,7 @@ func study(i):
 	hall(2)
 
 func launch_hunt(i):
-	if page!="hall" or not F.valid(rows):
+	if page not in ["hall","battles"] or not F.valid(rows):
 		return
 	home_mode=[mission,mode,relay]
 	legacy.hunt=maxi(-1,i)
@@ -2071,6 +2136,25 @@ func unit_title(u):
 	return F.FRAMES[u.row[0]].name+" +" if u.get("recruit",false) else legacy.title(u.veteran)
 
 func build_sites():
+	depot_tags.clear()
+	for pos in Industry.DEPOTS:
+		var base=Node3D.new()
+		world.add_child(base)
+		base.position=point(pos)
+		art.contact(base,4.)
+		var ring=art.part(base,Vector3.UP*.09,Vector3.ONE*2.2,Art.FIRE,3)
+		for side in [-1,1]:
+			art.part(base,Vector3(side*.48,.6,0),Vector3(.65,1.2,1.3),Art.STEEL,4)
+			art.part(base,Vector3(side*.48,1.22,0),Vector3(.38,.07,.89),Art.FIRE,4)
+		var tag=Label3D.new()
+		tag.no_depth_test=true
+		tag.position.y=2.3
+		tag.font_size=30
+		tag.pixel_size=.019
+		tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		base.add_child(tag)
+		depot_tags.append([tag,ring])
+
 	mine_tags.clear()
 	var house=sim.industry.house
 	for pos in [Industry.HOME]+(Industry.SOURCES if house!=2 else []):
@@ -2097,6 +2181,15 @@ func build_sites():
 			mine_tags.append(tag)
 
 func factory_controls():
+	shade(18,106,226,129)
+	front_info=label_at(32,117,"",16,Menus.HONEY)
+	supply_info=label_at(32,168,"",15,Menus.MUTED)
+	rally_button=button(18,242,226,"",cycle_rally)
+	rally_button.tooltip_text="New recruits attack move to the chosen sector. Existing troops keep their orders."
+	field_rewards=[button(18,293,226,"Repair + supplies",spend_token.bind(false),true),button(18,344,226,"Load heavy strikes",spend_token.bind(true),true)]
+	field_rewards[0].tooltip_text="Spend one bonus to repair 20% hull and receive 60 resources."
+	field_rewards[1].tooltip_text="Spend one bonus to gain 45 charge and upgrade the next two E strikes from 39 to 65 damage."
+
 	build_buttons.clear()
 	shade(1180,101,240,129+rows.size()*33)
 	production=label_at(1193,112,"",18,Art.GOLD)
@@ -2123,6 +2216,26 @@ func cancel_unit():
 func refresh_factory():
 	var f=sim.industry
 	var count=f.living(sim)
+	var time=ceili(f.deadline-sim.elapsed)
+	var sector=["A","B","C"][f.bounty]
+	front_info.text="BONUS   %s     •     %ds\nOccupy at zero"%[sector,time]
+	supply_info.text="Enemy supply    %d\nRaids   %d    •    Bonuses   %d"%[floori(f.supply),f.raids,f.tokens]
+	rally_button.text="Rally    /    "+["Home","Sector A","Sector B","Sector C"][f.rally+1]+"   ⇄"
+	for b in field_rewards:
+		b.visible=f.tokens>0
+	var bonus_tag=site_models[f.bounty][1]
+	bonus_tag.text="★ "+bonus_tag.text+"   %ds"%time
+	bonus_tag.no_depth_test=true
+	for i in 2:
+		var tag=depot_tags[i][0]
+		tag.text="RAID   3s"
+		tag.modulate=Color("ff9276")
+		if f.downtime[i]>0:
+			tag.text="OFFLINE  %ds"%ceili(f.downtime[i])
+			tag.modulate=Art.ICE
+		elif f.breach[i]>0:
+			tag.text="RAID  %.1fs"%(3.-f.breach[i])
+		depot_tags[i][1].visible=f.downtime[i]<=0
 	production.text="%s  %d     •     %d/8"%[Industry.NAMES[f.house].to_upper(),floori(f.stock),count]
 	factory_info.text="Choose a design" if count<8 else "Field limit reached"
 	if f.jobs.size():
@@ -2139,7 +2252,7 @@ func refresh_factory():
 		if u.hp>0 and u.get("haul",-1)>=0:
 			hud[i].text=hud[i].text.split("\n")[0]+("\nReturning ore" if u.get("cargo",false) else "\nMining")
 	status.text="LONG WAR    %d vs %d   /   300     •    %ds"%[sim.score[0],sim.score[1],ceili(Industry.TIME-sim.elapsed)]
-	if not warning.text.begins_with("INCOMING") and not targeting and not save_error:
+	if not warning.text.begins_with("INCOMING") and not picking_dash and not targeting and not save_error:
 		warning.text=Industry.HELP[f.house]+("   +%d/s"%f.rate if f.house else "")
 
 func deliver(u):
@@ -2158,3 +2271,40 @@ func deliver(u):
 	hud[index].tooltip_text=Cmd.HELP[u.row[0]]
 	impact(u.node.position,Art.ICE,1.3)
 	cue(CACHE)
+
+func cycle_rally():
+	sim.industry.rally=(sim.industry.rally+2)%4-1
+	refresh()
+
+func spend_token(offense):
+	if sim.industry.spend(sim,offense):
+		cue(SHIELD)
+		refresh()
+
+func arm_dash():
+	targeting=false
+	picking_dash=not picking_dash
+	refresh()
+
+func sprint(dest=null):
+	if staging or selected.is_empty() or sim.elapsed<dash_ready:
+		return
+	if dest==null:
+		var mouse=get_viewport().get_mouse_position()
+		var pos=Plane(Vector3.UP,0).intersects_ray(cam.project_ray_origin(mouse),cam.project_ray_normal(mouse))
+		dest=Vector2(pos.x,pos.z)
+	if sim.free_cell(dest)==null:
+		sim.command.announce("Choose open ground to sprint")
+		return
+	targeting=false
+	picking_dash=false
+	dash_ready=sim.elapsed+16.
+	for h in sim.hazards:
+		if h.team and h.time<=1.5:
+			h.dodging=selected.filter(func(u):return u.hp>0 and u.pos.distance_to(h.pos)<=h.radius)
+	order(dest,null)
+	for u in selected:
+		u.dash_until=sim.elapsed+1.6
+		art.plume(world,point(u.pos),Art.ICE,1.25,Art.SMOKE,.4)
+	cue(SHIELD)
+	refresh()

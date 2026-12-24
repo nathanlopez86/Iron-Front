@@ -15,6 +15,13 @@ func project(p):
 func _gui_input(event):
 	if event is InputEventMouseButton and event.pressed:
 		var p=(event.position-size/2)/scale_factor
+		if game.picking_dash:
+			game.picking_dash=false
+			if event.button_index==1:
+				game.sprint(p)
+			game.refresh()
+			accept_event()
+			return
 		if game.targeting:
 			game.targeting=false
 			if event.button_index==1:
@@ -45,6 +52,9 @@ func _draw():
 		if not d.done:
 			draw_circle(project(d.pos),6,Art.FIRE if d.raid>0 else Art.GOLD,false,2)
 	if a.industry:
+		for i in 2:
+			draw_circle(project(a.industry.DEPOTS[i]),9,Art.FIRE if a.industry.downtime[i]<=0 else Art.STEEL,false,2)
+		draw_circle(project(a.command.sites[a.industry.bounty].pos),17,Color.WHITE,false,1)
 		draw_rect(Rect2(project(a.industry.HOME)-Vector2.ONE*6,Vector2.ONE*12),Art.ICE,false,2)
 		if a.industry.house!=2:
 			for source in a.industry.SOURCES:

@@ -70,6 +70,7 @@ func fortify(u):
 	u.hp=float(u.max_hp)
 
 func update(a,dt):
+	update_front(a,dt)
 	rate=0.
 	var occupied=[false,false]
 	var blocked=[false,false]
@@ -111,6 +112,9 @@ func update(a,dt):
 	var recruit=F.build(row,0,HOME+Vector2(0,(built%5)-2),ranks.get(row[0],[0,0,0]))
 	fortify(recruit)
 	recruit.hold=true
+	if rally>=0:
+		recruit.goal=a.command.sites[rally].pos
+		recruit.engage=true
 	recruit.guard=4.
 	recruit.recruit=true
 	recruit.commander=false
@@ -119,3 +123,84 @@ func update(a,dt):
 	arrivals.append(recruit)
 	a.troops.append(recruit)
 	a.command.announce(F.FRAMES[row[0]].name+" ready at base")
+
+# An intact depot supplies one replacement roughly every 30 seconds.
+const DEPOTS=[Vector2(10,-7),Vector2(10,7)]
+const LOCKOUT=36.
+const TICK=40.
+var supply=30.
+var downtime=[0.,0.]
+var breach=[0.,0.]
+var raids=0
+var replacements=0
+var bounty=1
+var deadline=TICK
+var claimed=0
+var tokens=0
+var rally=-1
+
+func fund_replacement(unit):
+	var cost=ceili(F.cost(unit.row)*.4)
+	if supply<cost:
+		return false
+	supply-=cost
+	replacements+=1
+	return true
+
+func update_front(a,dt):
+	for i in 2:
+		if downtime[i]>0:
+			downtime[i]=maxf(0,downtime[i]-dt)
+			continue
+		var attackers=false
+		var defended=false
+		for u in a.troops:
+			if u.hp>0 and u.stun<=0 and u.pos.distance_to(DEPOTS[i])<=2.2:
+				if u.team: defended=true
+				else: attackers=true
+		if not attackers:
+			breach[i]=0.
+		elif not defended:
+			breach[i]+=dt
+		if breach[i]>=3.:
+			downtime[i]=LOCKOUT
+			breach[i]=0.
+			raids+=1
+			supply=maxf(0,supply-35.)
+			stock+=35
+			a.command.effects.append([DEPOTS[i],1])
+			a.command.announce("Depot offline for 36s   •   +35 "+NAMES[house])
+		else:
+			supply=minf(140.,supply+1.65*dt)
+	if a.elapsed<deadline:
+		return
+	var site=a.command.sites[bounty]
+	if site.owner==0 and site.pressure==0:
+		tokens+=1
+		claimed+=1
+		a.command.announce("Sector secured   •   Choose a field reward")
+	elif site.owner==1 and site.pressure==1:
+		supply=minf(140.,supply+50)
+		a.command.announce("Enemy secured the bonus   •   +50 supplies")
+	else:
+		a.command.announce("Bonus denied   •   Neither side held the sector")
+	a.command.effects.append([site.pos,4])
+	deadline+=TICK
+	bounty=(bounty+1)%3
+
+func spend(a,offense):
+	if tokens<=0 or a.winner>=0:
+		return false
+	tokens-=1
+	if offense:
+		a.shells+=2
+		a.energy=minf(100.,a.energy+45.)
+		a.command.announce("Two heavy strikes loaded   •   +45 charge")
+	else:
+		stock+=60
+		for u in a.troops:
+			if u.hp>0 and not u.team:
+				u.hp=minf(u.max_hp,u.hp+u.max_hp*.20)
+				a.command.effects.append([u.pos,4])
+		a.command.announce("Wing repaired   •   +60 "+NAMES[house])
+	return true

@@ -4,6 +4,7 @@ const CENTER_OPEN=18.
 const RAID_SECONDS=10.
 const Forge = preload("forge.gd")
 const ROCKS = [Vector2i(-6,-4),Vector2i(6,4),Vector2i(-6,4),Vector2i(6,-4),Vector2i(0,7),Vector2i(0,-7)]
+var evasions=0
 var command=preload("command.gd").new()
 var industry=null
 var conquest=false
@@ -107,6 +108,15 @@ func tactics(dt):
 						command.blocked+=23-hit
 						command.earn(12)
 					u.hp-=hit
+			if h.team and h.has("dodging"):
+				var escaped=h.dodging.filter(func(unit):return unit.hp>0 and unit.pos.distance_to(h.pos)>h.radius)
+				if not escaped.is_empty():
+					energy=minf(100.,energy+15.)
+					command.earn(15)
+					evasions+=1
+					command.announce("Clean escape   •   +15 charge and +15 reserve")
+					for runner in escaped:
+						command.effects.append([runner.pos,4])
 			for rock in obstacles.duplicate():
 				if h.pos.distance_to(Vector2(rock))<=2.1:
 					obstacles.erase(rock)
@@ -235,7 +245,7 @@ func walk(u, point, dt):
 	if u.route.size():
 		var next = Vector2(u.route[0])
 		u.rush=1.0
-		u.pos=u.pos.move_toward(next,dt*u.speed*(1.6 if u.boost>0 else 1.0))
+		u.pos=u.pos.move_toward(next,dt*u.speed*(2.8 if u.get("dash_until",0.)>elapsed else (1.6 if u.boost>0 else 1.0)))
 		if u.pos==next:
 			u.route.pop_front()
 
@@ -558,11 +568,13 @@ func reinforce(dt):
 		if u.hp>0:
 			continue
 		if u.return_time<0:
-			u.return_time=18.0 if industry else (12.0 if regicide else 9.0)
+			u.return_time=12.0 if industry else (12.0 if regicide else 9.0)
 			u.losses+=1
 			continue
-		u.return_time-=dt
+		u.return_time=maxf(0.,u.return_time-dt)
 		if u.return_time>0:
+			continue
+		if industry and not industry.fund_replacement(u):
 			continue
 		u.hp=float(u.max_hp)
 		u.pos=u.spawn

@@ -80,6 +80,8 @@ func update(arena,dt):
 			for j in 3:
 				var site=sites[j]
 				var cost=unit.pos.distance_to(site.pos)
+				if unit.team and arena.industry and arena.industry.bounty==j and arena.industry.deadline-arena.elapsed<12. and index%2==0:
+					cost-=15
 				if site.owner==unit.team and site.pressure!=2:
 					cost+=14
 				if site.pressure==2:
@@ -90,6 +92,8 @@ func update(arena,dt):
 					best=cost
 					pick=j
 			unit.sector=pick
+			if unit.team and arena.industry and not unit.hold and index<2 and arena.industry.breach[index]>.0:
+				unit.goal=arena.industry.DEPOTS[index]
 			index+=1
 
 func signature(arena,u,enemy_cast=false):

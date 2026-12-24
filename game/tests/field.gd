@@ -30,6 +30,7 @@ func run():
 	root.add_child(g)
 	g.set_physics_process(false)
 	await process_frame
+	assert(press("BATTLES"))
 	assert(press("WAR MAP"))
 	assert(press("Dominion"))
 	assert(press("DEPLOY WING"))
