@@ -30,10 +30,9 @@ func run():
 	root.add_child(g)
 	g.set_physics_process(false)
 	await process_frame
-	assert(press("BATTLES"))
-	assert(press("WAR MAP"))
+	g.map_page() # Archived mode still covered outside the Play menu.
 	assert(press("Dominion"))
-	assert(press("DEPLOY WING"))
+	g.prepare()
 	await capture("plan")
 	assert(press("START BATTLE"))
 	key(KEY_TAB)
@@ -84,8 +83,8 @@ func run():
 	await capture("report")
 	assert(press("Honors"))
 	await capture("honors")
-	assert(press("Back to war map"))
-	assert(press("Back to forge"))
+	assert(press("Play menu"))
+	assert(press("FORGE"))
 	await create_timer(0.45).timeout
 	print("Field UI checks passed")
 	quit()

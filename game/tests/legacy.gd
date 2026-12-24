@@ -27,11 +27,11 @@ func run():
 	g.set_physics_process(false)
 	var l=g.legacy
 	assert(not l.craft(0,6) and g.war.xp[0]==123)
-	click("BLOODLINES")
+	click("ARMORY")
 	click("Appoint")
 	click("Trim")
 	assert(l.leader[0]==0)
-	click("Boss hunts")
+	g.hall(3)
 	await snap("hunts")
 	for i in 3:
 		g.launch_hunt(i)

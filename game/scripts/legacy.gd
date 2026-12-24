@@ -174,7 +174,8 @@ func phase(a):
 func settle(a,key):
 	var win=a.winner==0
 	var house=F.house(a.troops[0].row)
-	var enemy=F.house(a.troops.filter(func(u):return u.team)[0].row)
+	var foes=a.troops.filter(func(u):return u.team)
+	var enemy=F.house((foes[0] if foes.size() else a.industry.reserves[0]).row)
 	var amount=(3 if win else 1)+mini(2,a.collected)
 	if a.endless:
 		waves[house]=maxi(waves[house],a.cleared)

@@ -15,7 +15,7 @@ static func line(g,x,y,w,color):
 static func bar(g,active):
 	g.shade(0,0,1440,79).color=INK
 	g.label_at(34,20,"IRON FRONT",27,HONEY)
-	var links=[["FORGE",g.forge],["BATTLES",g.battles],["BLOODLINES",g.hall],["SETTINGS",g.settings],["CRUCIBLE",g.trial_page]]
+	var links=[["FORGE",g.forge],["PLAY",g.battles],["ARMORY",g.hall],["SETTINGS",g.settings]]
 	for i in links.size():
 		var b=g.button(232+162*i,17,154,links[i][0],links[i][1],i==active)
 		b.add_theme_font_size_override("font_size",15)
@@ -32,29 +32,34 @@ static func screen(g,id,active,title,subtitle):
 	g.button(1175,119,210,"Back to forge   [Esc]",g.forge)
 
 static func battles(g):
-	screen(g,"battles",1,"Choose your battle","%s    /    %d units    /    %d of 600 points"%[F.HOUSES[F.house(g.rows[0])],g.rows.size(),F.total(g.rows)])
+	g.page="battles"
+	g.clear(g.ui)
+	g.shade(0,0,1440,810).color=INK
+	bar(g,1)
+	var h=F.house(g.rows[0])
+	var f=g.Industry
 	var valid=F.valid(g.rows)
-	var cards=[
-		["LONG WAR","Production warfare","Build units, raid supply depots and\nsecure sectors. First to 300 wins.",g.long_war],
-		["WAR MAP","Campaign & skirmish","Continue the story or play a skirmish.\nChoose a doctrine and enemy.",g.map_page],
-		["MARCHES","Territory campaign","Conquer provinces and earn seals.\nUnlock tactics and storm the Citadel.",g.march_page],
-		["RIFT","Expedition","Fight three linked battles. Extract\nearly or risk your haul for more loot.",g.rift_page],
-		["BOSS HUNTS","Rival commanders","Hunt a Warden for a blueprint or\ndefend against endless waves.",g.hall.bind(3)],
-		["PRACTICE","Testing arena","Test your wing against a live enemy.\nNo rewards or career changes.",g.launch_hunt.bind(-1)]]
-	for i in cards.size():
-		var x=56+448*(i%3)
-		var y=218+249*floori(i/3.)
-		var c=cards[i]
-		g.shade(x,y,430,231).color=PANEL if i else Color("20272a")
-		line(g,x,y,430,HONEY if not i else Color("344857"))
-		g.label_at(x+22,y+20,c[1],24)
-		var copy=g.label_at(x+22,y+66,c[2],17,MUTED)
-		copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		copy.size=Vector2(380,92)
-		var b=g.button(x+21,y+167,388,c[0]+"     →",c[3],not i)
-		b.disabled=not valid and i in [0,5]
-	g.label_at(57,746,"Five battles. Stack powers and challenge the Sovereign." if valid else "Return to the Forge and reduce your wing to 600 points.",18,AQUA if valid else Art.FIRE)
-	g.button(964,730,408,"CRUCIBLE    →",g.trial_page,true)
+	g.label_at(65,125,"Command your faction",38)
+	g.button(952,128,416,F.HOUSES[h]+"     ⇄",g.cycle_side)
+	g.shade(66,226,800,451).color=PANEL
+	line(g,66,226,800,HONEY)
+	g.label_at(103,263,"01    /    START HERE",16,HONEY)
+	g.label_at(103,304,"Skirmish",34)
+	g.label_at(103,370,"Hold sectors to score 300 points. Protect your last unit.",20)
+	var steps=[["Your courier shuttles ore from the northern vein.","Your gatherer roots in the northern biomass pool.","Your envoy moves to A to collect tribute."][h],
+		"Build the "+f.STRUCTURES[h][0]+" for steady income.",
+		"Open the "+f.STRUCTURES[h][1]+", train troops and capture sectors."]
+	for i in 3:
+		g.label_at(106,430+i*42,str(i+1)+"     "+steps[i],18,AQUA if i==0 else MUTED)
+	g.button(103,588,725,"START SKIRMISH    →",g.skirmish,true).disabled=not valid
+	g.shade(901,226,467,451).color=PANEL
+	line(g,901,226,467,AQUA)
+	g.label_at(937,263,"02    /    ADVANCED",16,AQUA)
+	g.label_at(937,304,"Crucible",34)
+	g.label_at(937,370,"Bring your whole army into a series\nof five battles. Draft a power before\neach fight and hunt the Sovereign.",19)
+	g.label_at(937,511,"Checkpoint     "+str(g.crucible.state(h).powers.size())+" / 5 victories",17,MUTED)
+	g.button(937,588,395,"CRUCIBLE    →",g.trial_page).disabled=not valid
+	g.label_at(68,718,"Use the default army or customize production designs in the Forge." if valid else "Over budget. Open the Forge to reduce your army to 600 points.",18,MUTED if valid else Art.FIRE)
 
 static func settings(g):
 	screen(g,"settings",3,"Settings & controls","Changes are saved automatically.")
@@ -67,7 +72,7 @@ static func settings(g):
 		g.label_at(86,322+i*96,c[0],20)
 		g.button(328,314+i*96,220,["Full mix","Quiet","Muted"][g.mix.level] if i==2 else ("On" if c[1] else "Off"),c[2],c[1])
 	g.label_at(637,246,"Command reference",24,HONEY)
-	var keys=[["1–8   /   A","Select one unit or the entire wing"],["Right click","Move to ground or focus an enemy"],["Ctrl   /   Shift + click","Attack move or queue a right-click order"],["P   /   Tab","Pause to issue orders or switch to half speed"],["Q   E   R","Barrier, aimed strike and surge"],["X   /   T","Use signature ability or emergency repair"],["H   /   Space","Hold position or resume advancing"],["D   /   Cursor","Sprint to the cursor, then hold position"],["Wheel   /   Middle drag","Zoom or pan the battlefield"]]
+	var keys=[["1–8   /   A","Select one unit or all fighters"],["Right click","Move to ground or focus an enemy"],["Ctrl   /   Shift + click","Attack move or queue a right-click order"],["P   /   Tab","Pause to issue orders or switch to half speed"],["Q   E   R","Barrier, aimed strike and surge"],["X   /   T","Use signature ability or emergency repair"],["H   /   Space","Hold position or resume advancing"],["D   /   Cursor","Sprint to the cursor, then hold position"],["Wheel   /   Middle drag","Zoom or pan the battlefield"]]
 	for i in keys.size():
 		g.label_at(638,303+i*42,keys[i][0],17,AQUA)
 		g.label_at(861,303+i*42,keys[i][1],17)
@@ -135,7 +140,7 @@ static func trial_routes(g):
 	var r=t.state(h)
 	var stage=r.powers.size()
 	var heading="The Sovereign" if stage==4 else "Choose a route"
-	screen(g,"crucible",4,heading,"%s     /     Battle %d of 5     •     Crowns %d     •     Powers discovered %d / 12"%[F.HOUSES[h],stage+1,r.clears,String.num_int64(r.archive,2).count("1")])
+	screen(g,"crucible",1,heading,"%s     /     Battle %d of 5     •     Crowns %d     •     Powers discovered %d / 12"%[F.HOUSES[h],stage+1,r.clears,String.num_int64(r.archive,2).count("1")])
 	var tier=g.button(907,119,244,t.TIERS[r.tier]+("    ⇄" if stage==0 else "    •    Locked"),g.change_tier)
 	tier.disabled=stage>0
 	tier.tooltip_text="Choose before battle one. Each tier gives enemies +15% hull and +12% damage. Each win pays +1 extra alloy per tier."
@@ -186,7 +191,7 @@ static func archive(g):
 	var r=t.state(h)
 	var ready=r.clears>0 and r.powers.is_empty()
 	var tip="Pin one discovered power to guarantee it on the first route of future runs." if ready else ("Finish this run to change your pin." if r.clears else "Win a crown to pin a discovered power to the opening draft.")
-	screen(g,"archive",4,"Power archive",F.HOUSES[h]+"    /    "+tip)
+	screen(g,"archive",1,"Power archive",F.HOUSES[h]+"    /    "+tip)
 	g.button(910,119,244,"←   Routes",g.trial_page,true)
 	for id in t.POWERS.size():
 		var x=56+448*(id%3)

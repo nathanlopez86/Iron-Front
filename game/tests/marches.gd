@@ -28,8 +28,7 @@ func run():
 	g.set_physics_process(false)
 	var m=g.march
 	var first=m.sites.duplicate(true)
-	click("BATTLES")
-	click("MARCHES")
+	g.march_page()
 	assert(not m.open(6))
 	g.inspect_site(6)
 	g.enter_march()

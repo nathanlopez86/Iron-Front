@@ -169,6 +169,7 @@ func _ready():
 	crucible.read(config)
 	wave=config.get_value("career","wins",0)
 	forge()
+	battles()
 
 func clear(node):
 	for child in node.get_children():
@@ -324,8 +325,8 @@ func forge(note=""):
 	var pending=war.points(pilot(slot))
 	button(1072,606,330,"Veteran training    •    %d points"%pending,workshop)
 	Menus.line(self,1072,675,330,Menus.PANEL)
-	label_at(1072,689,mission_name()+"    /    "+Career.GOALS[mode],15,Menus.AQUA)
-	button(1072,721,330,"DEPLOY WING    →" if total<=600 else "Over budget by %d points"%(total-600),prepare,true).disabled=total>600
+	label_at(1072,689,"Slot 1 leads. Other designs are built.",15,Menus.AQUA)
+	button(1072,721,330,"PLAY    →" if total<=600 else "Over budget by %d points"%(total-600),battles,true).disabled=total>600
 
 func battles():
 	Menus.battles(self)
@@ -404,6 +405,22 @@ func load_army():
 func point(p):
 	return Vector3(p.x,0,p.y)
 
+var buildup=false
+var structures=[]
+var build_next
+var powers=[]
+var factory_panel
+
+func cycle_side():
+	switch_house()
+	battles()
+
+func skirmish():
+	if sim!=null: forge()
+	buildup=true
+	long_war()
+	buildup=false
+
 func long_war():
 	if not F.valid(rows):
 		forge("Reduce wing cost to 600 first")
@@ -414,7 +431,8 @@ func long_war():
 	mode=4
 	relay=false
 	bid=1
-	prepare()
+	if buildup: deploy(false)
+	else: prepare()
 
 func prepare():
 	deploy(true)
@@ -466,6 +484,7 @@ func deploy(planning=false):
 		for u in sim.troops:
 			sim.industry.fortify(u)
 		sim.barrage_interval=18
+		if buildup: sim.industry.mobilize(sim)
 		build_sites()
 	for d in sim.deposits:
 		var node=Node3D.new()
@@ -572,6 +591,8 @@ func pause():
 
 func select_all():
 	selected=sim.troops.filter(func(u): return u.team==0 and u.hp>0)
+	if sim.industry and sim.industry.gradual and selected.size()>1:
+		selected=selected.filter(func(u):return not u.get("worker",false))
 
 func refresh():
 	radar.queue_redraw()
@@ -704,6 +725,9 @@ func _unhandled_input(e):
 				sim.command.announce("Group saved")
 			elif groups.has(e.keycode):
 				selected=groups[e.keycode].filter(func(u):return u.hp>0)
+		if sim.industry and sim.industry.gradual:
+			var needed={KEY_D:1,KEY_Q:2,KEY_X:2,KEY_T:3,KEY_R:3,KEY_E:3,KEY_G:3,KEY_B:3}
+			if needed.get(e.keycode,0)>sim.industry.tier: return
 		match e.keycode:
 			KEY_ENTER:
 				if staging:
@@ -785,6 +809,8 @@ func _physics_process(dt):
 	if sim.industry and sim.industry.raids>previous_raids:
 		cue(CACHE)
 	if sim.industry:
+		for enemy in sim.industry.invaders: draw_unit(enemy)
+		sim.industry.invaders.clear()
 		for fresh in sim.industry.arrivals:
 			deliver(fresh)
 		sim.industry.arrivals.clear()
@@ -1092,6 +1118,7 @@ func toggle_light():
 	settings()
 
 func mission_name():
+	if sim and sim.industry and sim.industry.gradual: return "Skirmish"
 	if not crucible.active.is_empty(): return "Crucible %d"%(crucible.active.stage+1)
 	if endless:
 		return "Last watch"
@@ -1271,7 +1298,7 @@ func honors_page():
 		var caption=label_at(814,y+50,c[2],15)
 		caption.size.x=550
 		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	button(52,713,276,"Back to war map",map_page,true)
+	button(52,713,276,"Play menu",return_to_play,true)
 
 func set_charter(index):
 	if war.honors()>=Career.CHARTERS[index][1] and (index!=4 or rift.clears>0):
@@ -1420,10 +1447,12 @@ func finish_sortie():
 	else:
 		label_at(55,653,field_tip(),18,Menus.AQUA)
 	button(55,710,300,"Spend XP and cores",workshop,true)
-	button(376,710,300,"Review war map",map_page)
+	button(376,710,300,"Play menu",return_to_play)
 	button(697,710,300,"Upgrade chassis",forge)
 	if in_trial:
 		button(1020,710,350,"Choose next route" if win else "Review routes",trial_page,true)
+	elif sim.industry:
+		button(1020,710,350,"New skirmish",skirmish,true)
 	elif survival:
 		button(1020,710,350,"Last watch    /    Try again",hall.bind(3),true)
 	elif hunting:
@@ -1584,9 +1613,10 @@ func battle_controls():
 	pace_button.tooltip_text="Tab    /    Toggle tactical half speed"
 	button(1149,6,103,"Pause P",pause)
 	command=label_at(25,728,"",17,Art.ICE)
-	button(196,718,158,"Q    Barrier  35",func(): ability(0))
-	button(365,718,158,"E    Strike  45",func(): picking_dash=false; targeting=true; refresh())
-	button(534,718,158,"R    Surge  30",func(): ability(2))
+	powers.clear()
+	powers.append(button(196,718,158,"Q    Barrier  35",func(): ability(0)))
+	powers.append(button(365,718,158,"E    Strike  45",func(): picking_dash=false; targeting=true; refresh()))
+	powers.append(button(534,718,158,"R    Surge  30",func(): ability(2)))
 	skill_button=button(706,718,317,"X    Signature",use_skill,true)
 	recovery_button=button(1034,718,213,"T    Last stand",rescue)
 	recovery_button.tooltip_text="Once per battle. Select a veteran below 45% hull for a cleanse, 32% repair and barrier."
@@ -1738,6 +1768,9 @@ func refresh_command():
 		range_ring.visible=true
 		range_ring.position=point(u.pos)+Vector3.UP*0.042
 		range_ring.scale=Vector3.ONE*Cmd.RADIUS[kind]
+
+	if sim.industry and sim.industry.gradual:
+		refresh_base(sim.industry)
 
 func _input(event):
 	if page=="battle" and anchor!=null and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
@@ -1964,7 +1997,7 @@ func hall(tab=0):
 	overlay("BLOODLINES    /    "+F.HOUSES[F.house(rows[0])].to_upper(),"hall")
 	var h=F.house(rows[0])
 	var id=pilot(slot)
-	for j in 4:
+	for j in 3:
 		button(55+j*334,100,320,["Service records","Fabricator","Research","Boss hunts"][j],hall.bind(j),tab==j)
 	label_at(55,163,"SCRAP   %d        BIOMASS   %d        GENES   %d"%legacy.stock,18,Art.GOLD)
 	label_at(880,163,"FACTION INSIGHT   %d"%legacy.insight[h],18,Art.ICE)
@@ -2007,7 +2040,7 @@ func hall(tab=0):
 		label_at(341,600,"One commander per faction. While alive, their wing gains 10% weapon damage within 5 m of them.",17)
 		label_at(341,649,"Records begin with this update. Earned traits and crafted gear follow the veteran across refits.",17,Art.ICE)
 		button(341,714,308,"Inspect in Forge",forge,true)
-		button(670,714,330,"Test wing    /    No rewards",launch_hunt.bind(-1)).disabled=not F.valid(rows)
+
 	elif tab==1:
 		label_at(321,212,legacy.title(id)+"    /    One weapon, armor and legendary upgrade per veteran. One bearer per item.",18,Art.ICE)
 		for i in 9:
@@ -2231,18 +2264,23 @@ func factory_controls():
 	field_rewards[1].tooltip_text="Spend one bonus to gain 45 charge and upgrade the next two E strikes from 39 to 65 damage."
 
 	build_buttons.clear()
-	shade(1180,101,240,129+rows.size()*33)
+	factory_panel=shade(1180,101,240,129+sim.industry.plans.size()*33)
 	production=label_at(1193,112,"",18,Art.GOLD)
 	factory_info=label_at(1193,140,"",15,Art.ICE)
-	for i in rows.size():
-		var row=rows[i]
+	for i in sim.industry.plans.size():
+		var row=sim.industry.plans[i]
 		var b=button(1190,172+33*i,220,"%s • %s   %d"%[F.FRAMES[row[0]].name,F.weapon(row).name.split(" ")[0],sim.industry.price(i)],buy_unit.bind(i))
 		b.add_theme_font_size_override("font_size",14)
 		b.size.y=30
 		b.tooltip_text="Copy design %d with chassis upgrades and equipment. Veteran talents and relics stay with the original."%(i+1)
 		build_buttons.append(b)
-	refund=button(1190,172+33*rows.size(),220,"Cancel last   /   Refund",cancel_unit)
+	refund=button(1190,172+33*sim.industry.plans.size(),220,"Cancel last   /   Refund",cancel_unit)
 	refund.add_theme_font_size_override("font_size",14)
+
+	if sim.industry.gradual:
+		build_next=button(1190,173,220,"",construct,true)
+		build_next.add_theme_font_size_override("font_size",15)
+		structures.clear()
 
 func buy_unit(i):
 	if sim.industry.enqueue(sim,i):
@@ -2280,8 +2318,8 @@ func refresh_factory():
 	factory_info.text="Choose a design" if count<8 else "Field limit reached"
 	if f.jobs.size():
 		var job=f.jobs[0]
-		factory_info.text="%s   %ds     Queue %d/3"%[F.FRAMES[rows[job.index][0]].name,ceili(job.time),f.jobs.size()]
-	for i in rows.size():
+		factory_info.text="%s   %ds     Queue %d/3"%[F.FRAMES[f.plans[job.index][0]].name,ceili(job.time),f.jobs.size()]
+	for i in f.plans.size():
 		build_buttons[i].disabled=f.stock<f.price(i) or count+f.jobs.size()>=8 or f.jobs.size()>=3
 	refund.disabled=f.jobs.is_empty()
 	if f.house==1:
@@ -2371,7 +2409,8 @@ func launch_trial(index):
 	mode=2 if crucible.active.mode==4 else crucible.active.mode
 	relay=mode==1
 	bid=1
-	prepare()
+	if buildup: deploy(false)
+	else: prepare()
 
 func field_tip():
 	if sim.winner==0:
@@ -2399,3 +2438,77 @@ func pin_power(id):
 	r.pinned=-1 if r.pinned==id else id
 	persist()
 	trial_page()
+
+func return_to_play():
+	forge()
+	battles()
+
+func construct():
+	if sim.industry.construct():
+		cue(CACHE)
+		refresh()
+
+func raise_structure(f,index):
+	var node=Node3D.new()
+	world.add_child(node)
+	structures.append(node)
+	node.position=point(Vector2(-16,[-4,4,7][index]))
+	art.contact(node,3.2)
+	var shell=[Art.STEEL,Color("61253a"),Color("ac8344")][f.house]
+	var shape=5 if f.house==1 else 4
+	art.part(node,Vector3.UP*.26,Vector3(2.1,.54,2.35),shell,shape)
+	for i in 4+index:
+		var yaw=TAU*i/(4+index)
+		var p=Vector3(cos(yaw),0,sin(yaw))*.85
+		var h=1.+index*.34+.35*(i%2)
+		var pillar=art.part(node,p+Vector3.UP*h*.5,Vector3(.48,h,.61),shell,shape)
+		pillar.rotation=Vector3(.16,-yaw,.12)
+		art.part(node,p+Vector3.UP*h,Vector3(.29,.13,.28),Art.ICE,shape)
+	art.part(node,Vector3.UP*.94,Vector3(.81,1.35,.81),Art.GOLD,shape)
+
+func refresh_base(f):
+	while structures.size()<f.tier: raise_structure(f,structures.size())
+	var tech=f.tier
+	status.text="SKIRMISH    %d vs %d    /    300     •    %ds"%[sim.score[0],sim.score[1],ceili(Industry.TIME-sim.elapsed)]
+	if paused: status.text="PAUSED    "+status.text
+	build_next.visible=tech<3
+	if tech<3:
+		var title=Industry.STRUCTURES[f.house][tech]
+		build_next.text=title+"    "+(str(ceili(f.remaining))+"s" if f.remaining>0 else str(Industry.COSTS[tech]))
+		build_next.disabled=f.remaining>0 or f.stock<Industry.COSTS[tech]
+		build_next.tooltip_text=["Steady income of 1.5 per second and Sprint","Unlock light designs, Barrier and signature skills","Unlock heavy designs and all support powers"][tech]
+		if f.jobs.is_empty(): factory_info.text=["Build for steady income","Unlock troop production","Unlock heavy units"][tech]
+		front_info.text="BASE    /    %d of 3\n"%tech+("Building "+title if f.remaining>0 else "Next   "+title)
+		var income="+1.5 / s   Base" if tech else "Gathering"
+		if f.house>0: income="+%.1f / s   Income"%(f.rate+(1.5 if tech else 0.))
+		supply_info.text=income+"\n"+("Enemy deploys in %ds"%ceili(32.-sim.elapsed) if sim.elapsed<32 else "Hold A, B or C")
+		site_models[f.bounty][1].text=site_models[f.bounty][1].text.trim_prefix("★ ").rsplit("   ",true,1)[0]
+		for pair in depot_tags: pair[0].text="Depot"
+	var y=221 if tech<3 else 172
+	for i in build_buttons.size():
+		var b=build_buttons[i]
+		b.visible=f.available(i)
+		if b.visible:
+			b.position.y=y
+			y+=33
+	refund.visible=not f.jobs.is_empty()
+	refund.position.y=y
+	factory_panel.size.y=y-96+(47 if refund.visible else 0)
+	rally_button.visible=tech>=2
+	dash_button.visible=tech>=1
+	powers[0].visible=tech>=2
+	skill_button.visible=tech>=2
+	for b in [powers[1],powers[2],recovery_button,reserve_bar,reinforce,assault]:
+		if tech<3: b.hide()
+	for b in [powers[1],powers[2],recovery_button]: b.visible=tech>=3
+	command.visible=tech>=2
+	if tech<3:
+		reward.text="Hold sectors    •    First to 300"
+		skill_hint.text="Left click to select     •     Right click to move or attack     •     A selects fighters"
+		if allies[1].get("worker",false) and allies[1].hp>0: skill_hint.text+="     •     2 selects your starting gatherer"
+		if not warning.text.begins_with("INCOMING") and not targeting and not picking_dash and not save_error:
+			warning.text="Train units on the right. Send them to A, B or C to score."
+			if tech<2:
+				var task="Build "+Industry.STRUCTURES[f.house][tech]+" on the right." if f.remaining<=0 else "Construction underway."
+				warning.text=task+"    "+["Your courier starts on the northern vein.","Your gatherer starts on the northern pool.","Your envoy starts with orders to claim A."][f.house]
+				if sim.elapsed>7: warning.text=task+"    "+Industry.HELP[f.house]

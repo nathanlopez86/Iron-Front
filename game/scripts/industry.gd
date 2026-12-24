@@ -34,7 +34,7 @@ func living(a):
 	return a.troops.filter(func(u):return not u.team and u.hp>0).size()
 
 func enqueue(a,i):
-	if i<0 or i>=plans.size() or a.winner>=0 or jobs.size()>=3 or living(a)+jobs.size()>=LIMIT or stock<price(i):
+	if i<0 or i>=plans.size() or not available(i) or a.winner>=0 or jobs.size()>=3 or living(a)+jobs.size()>=LIMIT or stock<price(i):
 		return false
 	var cost=price(i)
 	stock-=cost
@@ -70,6 +70,7 @@ func fortify(u):
 	u.hp=float(u.max_hp)
 
 func update(a,dt):
+	if gradual: advance_base(a,dt)
 	update_front(a,dt)
 	rate=0.
 	var occupied=[false,false]
@@ -172,7 +173,7 @@ func update_front(a,dt):
 			a.command.announce("Depot offline for 36s   •   +35 "+NAMES[house])
 		else:
 			supply=minf(140.,supply+1.65*dt)
-	if a.elapsed<deadline:
+	if a.elapsed<deadline or (gradual and tier<3):
 		return
 	var site=a.command.sites[bounty]
 	if site.owner==0 and site.pressure==0:
@@ -204,3 +205,68 @@ func spend(a,offense):
 				a.command.effects.append([u.pos,4])
 		a.command.announce("Wing repaired   •   +60 "+NAMES[house])
 	return true
+
+# Skirmish builds the factory separately from its production line.
+const STRUCTURES=[
+	["Generator","Assembly bay","Siege works"],
+	["Heartroot","Hatchery","Elder grove"],
+	["Solar spire","Barracks","High court"]]
+const COSTS=[25,40,110]
+const SECONDS=[6.,9.,16.]
+var gradual=false
+var tier=0
+var remaining=0.
+var reserves=[]
+var next_wave=32.
+var invaders=[]
+
+func mobilize(a):
+	gradual=true
+	stock=25.
+	a.next_barrage=75.
+	deadline=100.
+	var leader=a.troops[0]
+	for u in a.troops.slice(1):
+		if u.team: reserves.append(u)
+	a.troops=[leader]
+	leader.pos=Vector2(-13,0)
+	leader.hold=true
+	leader.stance=0
+	var worker=F.build([[0,0,0,0],[2,0,0,0],[5,0,0,0]][house],0,HOME+Vector2(0,-2))
+	fortify(worker)
+	worker.recruit=true
+	worker.commander=false
+	worker.worker=true
+	if not plans.any(func(row):return row[0] not in [1,3,6]): plans.append(worker.row)
+	worker.hold=true
+	worker.parts=[]
+	if house==0: assign(worker,SOURCES[0])
+	else: worker.goal=SOURCES[0] if house==1 else a.command.sites[0].pos
+	a.troops.append(worker)
+
+func construct():
+	if not gradual or tier>=3 or remaining>0 or stock<COSTS[tier]: return false
+	stock-=COSTS[tier]
+	spent+=COSTS[tier]
+	remaining=SECONDS[tier]
+	return true
+
+func available(i):
+	if not gradual: return true
+	var frame=plans[i][0]
+	return tier>=3 or (tier==2 and frame not in [1,3,6])
+
+func advance_base(a,dt):
+	if remaining>0:
+		remaining=maxf(0.,remaining-dt)
+		if remaining==0:
+			a.command.announce(STRUCTURES[house][tier]+" online")
+			tier+=1
+			if tier==3: deadline=a.elapsed+TICK
+	if tier>0: stock+=dt*1.5
+	if not reserves.is_empty() and a.elapsed>=next_wave:
+		var foe=reserves.pop_front()
+		foe.guard=2.
+		invaders.append(foe)
+		a.troops.append(foe)
+		next_wave+=22.
