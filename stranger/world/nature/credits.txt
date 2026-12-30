@@ -1,0 +1,9 @@
+Valley art sources
+
+The oak branch, meadow tuft and alpine panorama were created for this project with OpenAI ImageGen.
+Terrain and bark color textures are 1K JPGs by Poly Haven, CC0 1.0
+https://polyhaven.com/a/bark_willow
+https://polyhaven.com/a/grass_ground
+https://polyhaven.com/a/brown_mud_dry
+https://polyhaven.com/a/rock_ground
+https://polyhaven.com/license

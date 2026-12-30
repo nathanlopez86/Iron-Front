@@ -1,0 +1,42 @@
+The Immortal Stranger • The First Wheel
+
+Created for this project using Godot Engine. See Godot-License.txt.
+Original generated illustrations, including the terrain panorama, plants, village portraits, first-person equipment, research engraving sheet, prologue, concept paintings and body overlay, made using OpenAI ImageGen. The people are fictional.
+Day and night atmosphere, steps and workbench foley generated using OpenAI Sound for this project. Game clips edited and encoded with FFmpeg.
+Alegreya SC and Source Sans 3, licensed under the SIL Open Font License. See art/Alegreya.txt and art/SourceSans.txt.
+Poly Haven textures, CC0. See the source details below.
+
+Valley art sources
+
+The oak branch, meadow tuft and alpine panorama were created for this project with OpenAI ImageGen.
+Terrain and bark color textures are 1K JPGs by Poly Haven, CC0 1.0
+https://polyhaven.com/a/bark_willow
+https://polyhaven.com/a/grass_ground
+https://polyhaven.com/a/brown_mud_dry
+https://polyhaven.com/a/rock_ground
+https://polyhaven.com/license
+West Bank Estate. Original architecture, scene and mesh generation for The Immortal Stranger.
+Textures from Poly Haven, CC0. Diffuse and OpenGL normal maps, 1K JPEG.
+https://polyhaven.com/license
+https://polyhaven.com/a/white_sandstone_bricks_03
+https://polyhaven.com/a/factory_brick
+https://polyhaven.com/a/roof_slates_02
+https://polyhaven.com/a/patterned_cobblestone
+Wood, plaster and beams use the shared village materials listed in world/houses/SOURCES.md.
+# Valley settlement assets
+
+The original meshes are built locally by village.gd. Texture maps from [Poly Haven](https://polyhaven.com/license) are CC0. The 1K JPG files are stored with the base asset name, with a suffix for OpenGL normals and one additional diffuse map.
+
+* [Angled thatched roof](https://polyhaven.com/a/thatch_roof_angled) diffuse and normal
+* [Rough wood](https://polyhaven.com/a/rough_wood) diffuse and normal
+* [Clay plaster](https://polyhaven.com/a/clay_plaster) diffuse and normal
+* [White rough plaster](https://polyhaven.com/a/white_rough_plaster) diffuse
+* [Bamboo wall 02](https://polyhaven.com/a/bamboo_wall_02) diffuse, a visual stand-in for woven mats
+Original painted outlaw illustration, generated with OpenAI ImageGen for The Immortal Stranger.
+# Village artwork
+
+artisans.png, market.png, villagers.png, fields.png and woods.png are original generated illustrations for The Immortal Stranger. Made with OpenAI ImageGen using the project's own Artisans concept as a reference. These character paintings are fictional. Clothing, colors and tools are artistic interpretations.
+
+The game uses the unmodified transparent PNG sprite sheets as texture atlases. The figures are camera-facing cutouts with contact shadows and slight idle motion. They do not have skeletal animation. Dialog portraits use the same artwork.
+
+body.png is an original OpenAI ImageGen illustration created for the first-person downward view.
