@@ -7,7 +7,7 @@ A single-player first-person game about building an industrial household in a va
 
 On Windows, extract the entire game ZIP, open the extracted folder and run **The Immortal Stranger.exe**. Leave the PCK beside it. This is an unsigned independent build.
 
-For the GitHub source download, extract the archive and import **stranger/project.godot** in Godot, wait for import and press F5. The project was built with Godot 4.7.2 Standard, GDScript and the Compatibility renderer. The old **game** folder belongs to Iron Front and has its own saves.
+For the GitHub source download, extract the archive and import **stranger/project.godot** in Godot, wait for import and press F5. The project was built with Godot 4.7.2 Standard, GDScript and the Compatibility renderer.
 
 ### Your first wheel
 
